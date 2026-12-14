@@ -13,9 +13,6 @@ const { svgPlaceholder } = require('./images');
 const { verifyToken } = require('./auth');
 const { securityHeaders, corsOrigin, rateLimit } = require('./security');
 
-let waitUntil = () => {};
-try { ({ waitUntil } = require('@vercel/functions')); } catch (e) { /* local dev */ }
-
 const app = express();
 const server = http.createServer(app);
 
@@ -48,16 +45,29 @@ app.use(async (req, res, next) => {
   next();
 });
 
-// Persist a snapshot after every mutating request. waitUntil keeps the
-// serverless function alive until the upload finishes.
-app.use((req, res, next) => {
-  if (persist.ENABLED && !['GET', 'HEAD', 'OPTIONS'].includes(req.method)) {
-    res.on('finish', () => {
-      const job = persist.schedulePush();
-      try { waitUntil(job); } catch (e) { /* outside a request context (self-hosted) */ }
-    });
-  }
-  next();
+// Mutations are read-modify-write against the shared snapshot: refresh first so
+// we never write on top of a stale copy, then upload before the response so the
+// next request (possibly on another instance) sees the result.
+app.use(async (req, res, next) => {
+  const mutating = persist.ENABLED && req.path.startsWith('/api') && !['GET', 'HEAD', 'OPTIONS'].includes(req.method);
+  if (!mutating) return next();
+
+  try { await persist.ensureFresh(true); } catch (e) { /* keep serving */ }
+
+  let saved = false;
+  const save = () => {
+    if (saved) return Promise.resolve();
+    saved = true;
+    const timeout = new Promise((resolve) => setTimeout(resolve, 4000));
+    return Promise.race([persist.pushNow(), timeout]);
+  };
+  const json = res.json.bind(res);
+  const send = res.send.bind(res);
+  const end = res.end.bind(res);
+  res.json = (body) => { save().finally(() => json(body)); return res; };
+  res.send = (body) => { save().finally(() => send(body)); return res; };
+  res.end = (...args) => { save().finally(() => end(...args)); return res; };
+  return next();
 });
 
 // ---------- Generated placeholder images (works offline, zero external calls) ----------

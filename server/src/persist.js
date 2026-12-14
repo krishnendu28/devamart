@@ -90,12 +90,12 @@ async function refreshFromBlob() {
   }
 }
 
-// Cheap consistency guard: at most one Blob HEAD per 15s per instance, and a
-// download only when the stored copy is genuinely newer than ours.
-async function ensureFresh() {
+// Cheap consistency guard: one Blob HEAD per 15s per instance for reads. A
+// mutation passes force=true so it can never write on top of a stale copy.
+async function ensureFresh(force = false) {
   if (!ENABLED || !db.isOpen()) return false;
   const now = Date.now();
-  if (now - lastFreshCheck < FRESH_INTERVAL_MS) return false;
+  if (!force && now - lastFreshCheck < FRESH_INTERVAL_MS) return false;
   lastFreshCheck = now;
   try {
     const { head } = require('@vercel/blob');
@@ -106,6 +106,16 @@ async function ensureFresh() {
     // No snapshot yet, or a transient Blob error: keep serving the local copy.
   }
   return false;
+}
+
+// Serialised upload used by mutating requests. The response is held until the
+// snapshot lands, so the next request (from any instance) always sees it.
+function pushNow() {
+  if (!ENABLED) return Promise.resolve();
+  pushChain = pushChain
+    .then(uploadNow)
+    .catch((e) => console.error('[db] snapshot upload failed:', e.message));
+  return pushChain;
 }
 
 // Restores the latest snapshot (if any) and seeds a brand-new database.
@@ -175,4 +185,4 @@ function schedulePush() {
   });
 }
 
-module.exports = { bootstrap, schedulePush, ensureFresh, refreshFromBlob, ENABLED, BLOB_PATH, DB_PATH, uploadNow };
+module.exports = { bootstrap, schedulePush, pushNow, ensureFresh, refreshFromBlob, ENABLED, BLOB_PATH, DB_PATH, uploadNow };
