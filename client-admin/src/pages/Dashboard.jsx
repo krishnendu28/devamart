@@ -163,7 +163,7 @@ export default function Dashboard() {
                       </td>
                       <td>
                         <span className={`pill ${o.payment_status === 'paid' ? 'paid' : 'pending'}`}>{o.payment_method === 'cod' ? 'COD' : 'UPI'}</span>
-                        <div className="muted" style={{ fontSize: '.72rem' }}>{o.payment_status === 'paid' ? 'Paid' : 'Pending'}</div>
+                        <div className="muted" style={{ fontSize: '.72rem' }}>{o.payment_status === 'paid' ? 'Paid' : o.payment_status === 'refund_pending' ? 'Refund pending' : 'Pending'}</div>
                       </td>
                       <td><span className={`pill ${cls}`}>{label}</span></td>
                       <td><b>{money(o.total)}</b></td>

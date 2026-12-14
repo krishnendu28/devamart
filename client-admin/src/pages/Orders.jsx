@@ -9,6 +9,19 @@ const STATUS_META = {
 };
 const DONE_STATUSES = ['delivered', 'cancelled'];
 
+// Mirrors the server's forward-only state machine so the dropdown cannot
+// offer an illegal move (which would only fail with a toast).
+const NEXT = {
+  placed: ['placed', 'packed', 'cancelled'],
+  packed: ['packed', 'ready', 'cancelled'],
+  ready: ['ready', 'shipped', 'cancelled'],
+  shipped: ['shipped', 'on_the_way'],
+  on_the_way: ['on_the_way', 'delivered'],
+  delivered: ['delivered'],
+  cancelled: ['cancelled'],
+};
+const allowedStatuses = (status) => NEXT[status] || STATUSES;
+
 export default function Orders() {
   const [orders, setOrders] = useState([]);
   const [scope, setScope] = useState('active');
@@ -36,16 +49,24 @@ export default function Orders() {
   }, [statusFilter, payFilter]);
 
   async function setStatus(id, status) {
-    const d = await api(`/api/admin/orders/${id}/status`, { method: 'PATCH', body: { status } });
-    toast(`Order ${d.order.order_no} → ${status.replace('_', ' ')}`);
-    load();
-    if (selected && selected.id === id) setSelected({ ...selected, status: d.order.status, status_label: d.order.status_label });
+    try {
+      const d = await api(`/api/admin/orders/${id}/status`, { method: 'PATCH', body: { status } });
+      toast(`Order ${d.order.order_no} → ${status.replace(/_/g, ' ')}`);
+      load();
+      if (selected && selected.id === id) setSelected({ ...selected, status: d.order.status, status_label: d.order.status_label, payment_status: d.order.payment_status });
+    } catch (e) {
+      toast(e.message || 'Could not update this order');
+    }
   }
   async function markPaid(id) {
-    await api(`/api/admin/orders/${id}/payment`, { method: 'PATCH', body: { paymentStatus: 'paid' } });
-    toast('Payment collected ✅');
-    load();
-    if (selected && selected.id === id) setSelected(s => ({ ...s, payment_status: 'paid' }));
+    try {
+      await api(`/api/admin/orders/${id}/payment`, { method: 'PATCH', body: { paymentStatus: 'paid' } });
+      toast('Payment collected ✅');
+      load();
+      if (selected && selected.id === id) setSelected(s => ({ ...s, payment_status: 'paid' }));
+    } catch (e) {
+      toast(e.message || 'Could not record this payment');
+    }
   }
 
   const searchFiltered = search.trim()
@@ -109,7 +130,7 @@ export default function Orders() {
                     </td>
                     <td>
                       <span className={`pill ${o.payment_status === 'paid' ? 'paid' : 'pending'}`}>{o.payment_method === 'cod' ? 'COD' : 'UPI'}</span>
-                      <div className="muted" style={{ fontSize: '.72rem' }}>{o.payment_status === 'paid' ? 'Paid' : 'Pending'}</div>
+                      <div className="muted" style={{ fontSize: '.72rem' }}>{o.payment_status === 'paid' ? 'Paid' : o.payment_status === 'refund_pending' ? 'Refund pending' : 'Pending'}</div>
                     </td>
                     <td><span className={`pill ${cls}`}>{label}</span></td>
                     <td><b>{money(o.total)}</b></td>
@@ -121,7 +142,7 @@ export default function Orders() {
                         onClick={e => e.stopPropagation()}
                         onChange={e => setStatus(o.id, e.target.value)}
                       >
-                        {STATUSES.map(s => <option key={s} value={s}>{STATUS_META[s][1]}</option>)}
+                        {allowedStatuses(o.status).map(s => <option key={s} value={s}>{STATUS_META[s][1]}</option>)}
                       </select>
                     </td>
                   </tr>
@@ -159,11 +180,11 @@ export default function Orders() {
             <div className="field"><label>Payment &amp; status</label>
               <div style={{ fontSize: '.86rem', display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
                 <span className={`pill ${selected.payment_method === 'cod' ? 'placed' : 'packed'}`}>{selected.payment_method === 'cod' ? 'Cash on Delivery' : 'Online UPI'}</span>
-                <span className={`pill ${selected.payment_status === 'paid' ? 'paid' : 'pending'}`}>{selected.payment_status === 'paid' ? 'Paid' : 'Payment pending'}</span>
+                <span className={`pill ${selected.payment_status === 'paid' ? 'paid' : 'pending'}`}>{selected.payment_status === 'paid' ? 'Paid' : selected.payment_status === 'refund_pending' ? 'Refund pending' : 'Payment pending'}</span>
               </div>
               <div style={{ marginTop: 8, maxWidth: 260 }}>
                 <select value={selected.status} onChange={e => setStatus(selected.id, e.target.value)}>
-                  {STATUSES.map(s => <option key={s} value={s}>{STATUS_META[s][1]}</option>)}
+                  {allowedStatuses(selected.status).map(s => <option key={s} value={s}>{STATUS_META[s][1]}</option>)}
                 </select>
               </div>
             </div>
