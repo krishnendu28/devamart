@@ -41,7 +41,10 @@ app.use('/api', rateLimit({ windowMs: 60 * 1000, max: 600, message: 'Too many re
 // On serverless, restore the latest durable snapshot before any route touches
 // SQLite, and seed a genuinely new database exactly once.
 app.use(async (req, res, next) => {
-  try { await persist.bootstrap(); } catch (e) { console.error('[db] bootstrap failed:', e.message); }
+  try {
+    await persist.bootstrap();
+    await persist.ensureFresh();
+  } catch (e) { console.error('[db] bootstrap failed:', e.message); }
   next();
 });
 

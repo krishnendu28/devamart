@@ -27,6 +27,9 @@ let booted = null;
 let pushTimer = null;
 let pushWaiters = [];
 let pushChain = Promise.resolve();
+let syncedAt = 0;      // uploadedAt of the snapshot this instance currently holds
+let lastFreshCheck = 0;
+const FRESH_INTERVAL_MS = 15000;
 
 function sqliteHeaderOk(file) {
   try {
@@ -40,19 +43,69 @@ function sqliteHeaderOk(file) {
   }
 }
 
-async function restore() {
+async function fetchSnapshot() {
   const { get } = require('@vercel/blob');
   const found = await get(BLOB_PATH, { access: 'private', token: TOKEN, useCache: false });
-  if (!found || found.statusCode !== 200 || !found.stream) return false;
+  if (!found || found.statusCode !== 200 || !found.stream) return null;
   const size = Number(found.blob && found.blob.size) || 0;
-  if (size && (size < 512 || size > 64 * 1024 * 1024)) return false;
-
-  const tmp = `${DB_PATH}.restore`;
+  if (size && (size < 512 || size > 64 * 1024 * 1024)) return null;
   const body = Buffer.from(await new Response(found.stream).arrayBuffer());
-  if (body.length < 512 || !body.subarray(0, 15).equals(Buffer.from('SQLite format 3'))) return false;
-  fs.writeFileSync(tmp, body);
+  if (body.length < 512 || !body.subarray(0, 15).equals(Buffer.from('SQLite format 3'))) return null;
+  return { body, uploadedAt: new Date(found.blob.uploadedAt).getTime() || Date.now() };
+}
+
+async function restore() {
+  const snap = await fetchSnapshot();
+  if (!snap) return false;
+  const tmp = `${DB_PATH}.restore`;
+  fs.writeFileSync(tmp, snap.body);
   fs.renameSync(tmp, DB_PATH);
+  syncedAt = snap.uploadedAt;
   return true;
+}
+
+// Replace the in-memory database with the newest snapshot. Only used when the
+// Blob copy is newer than this instance's copy (e.g. another instance took a
+// signup or an order while this one stayed warm).
+async function refreshFromBlob() {
+  if (!ENABLED) return false;
+  try {
+    const snap = await fetchSnapshot();
+    if (!snap) return false;
+    if (snap.uploadedAt <= syncedAt) return false;
+
+    const tmp = `${DB_PATH}.refresh`;
+    fs.writeFileSync(tmp, snap.body);
+    db.reset();
+    for (const suffix of ['', '-wal', '-shm']) {
+      try { fs.unlinkSync(DB_PATH + suffix); } catch (e) { /* absent */ }
+    }
+    fs.renameSync(tmp, DB_PATH);
+    syncedAt = snap.uploadedAt;
+    console.log('[db] refreshed snapshot from Blob');
+    return true;
+  } catch (e) {
+    console.error('[db] snapshot refresh failed:', e.message);
+    return false;
+  }
+}
+
+// Cheap consistency guard: at most one Blob HEAD per 15s per instance, and a
+// download only when the stored copy is genuinely newer than ours.
+async function ensureFresh() {
+  if (!ENABLED || !db.isOpen()) return false;
+  const now = Date.now();
+  if (now - lastFreshCheck < FRESH_INTERVAL_MS) return false;
+  lastFreshCheck = now;
+  try {
+    const { head } = require('@vercel/blob');
+    const meta = await head(BLOB_PATH, { token: TOKEN });
+    const remote = new Date(meta.uploadedAt).getTime();
+    if (remote > syncedAt + 1500) return await refreshFromBlob();
+  } catch (e) {
+    // No snapshot yet, or a transient Blob error: keep serving the local copy.
+  }
+  return false;
 }
 
 // Restores the latest snapshot (if any) and seeds a brand-new database.
@@ -96,6 +149,7 @@ async function uploadNow() {
       cacheControlMaxAge: 60,
       token: TOKEN,
     });
+    syncedAt = Date.now();
   } finally {
     try { fs.unlinkSync(tmp); } catch (e) { /* ignore */ }
   }
@@ -121,4 +175,4 @@ function schedulePush() {
   });
 }
 
-module.exports = { bootstrap, schedulePush, ENABLED, BLOB_PATH, DB_PATH, uploadNow };
+module.exports = { bootstrap, schedulePush, ensureFresh, refreshFromBlob, ENABLED, BLOB_PATH, DB_PATH, uploadNow };

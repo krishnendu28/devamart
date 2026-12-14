@@ -222,10 +222,17 @@ CREATE TABLE IF NOT EXISTS daily_totals (
   return db;
 }
 
+function reset() {
+  if (!db) return;
+  try { db.close(); } catch (e) { /* already closed */ }
+  db = null;
+}
+
 const target = {
   DB_PATH,
   isOpen: () => !!db,
   open,
+  reset,
 };
 
 module.exports = new Proxy(target, {
