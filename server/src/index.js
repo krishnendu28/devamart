@@ -56,19 +56,29 @@ app.use(async (req, res, next) => {
   const locked = await persist.acquireLock();
   try { await persist.ensureFresh(true); } catch (e) { /* keep serving */ }
 
-  let saved = false;
+  let saved = null;
   const save = () => {
-    if (saved) return Promise.resolve();
-    saved = true;
-    const timeout = new Promise((resolve) => setTimeout(resolve, 5000));
-    return Promise.race([persist.pushNow(), timeout])
-      .finally(() => { if (locked) persist.releaseLock(); });
+    if (!saved) {
+      const timeout = new Promise((resolve, reject) => setTimeout(() => reject(new Error('snapshot upload timeout')), 8000));
+      saved = Promise.race([persist.pushNow(), timeout])
+        .then(() => true)
+        .catch((e) => { console.error('[db] snapshot upload failed:', e.message); return false; })
+        .finally(() => { if (locked) persist.releaseLock(); });
+    }
+    return saved;
   };
   const json = res.json.bind(res);
   const send = res.send.bind(res);
   const end = res.end.bind(res);
-  res.json = (body) => { save().finally(() => json(body)); return res; };
-  res.send = (body) => { save().finally(() => send(body)); return res; };
+  const fail = { error: 'We could not save your change safely. Please try again.' };
+  res.json = (body) => {
+    save().then((ok) => { if (ok) json(body); else { res.status(503); json(fail); } });
+    return res;
+  };
+  res.send = (body) => {
+    save().then((ok) => { if (ok) send(body); else { res.status(503); json(fail); } });
+    return res;
+  };
   res.end = (...args) => { save().finally(() => end(...args)); return res; };
   return next();
 });

@@ -77,11 +77,19 @@ async function fetchBlob(pathname) {
 }
 
 async function latestRemoteRev() {
-  const { list } = require('@vercel/blob');
-  const { blobs } = await list({ prefix: `${PREFIX}-`, token: TOKEN, limit: 1000 });
-  let max = 0;
-  for (const blob of blobs) max = Math.max(max, revFromPath(blob.pathname));
-  return max;
+  // Walk HEAD requests up the chain instead of trusting `list`, which can lag
+  // behind a just-published revision and make two writers pick the same number.
+  const { head } = require('@vercel/blob');
+  let rev = localRev;
+  for (let i = 0; i < 100; i++) {
+    try {
+      await head(snapPath(rev + 1), { token: TOKEN });
+      rev += 1;
+    } catch (e) {
+      break;
+    }
+  }
+  return rev;
 }
 
 // Replace the local database file with the snapshot for `rev`.
@@ -164,7 +172,7 @@ function bootstrap() {
 // Adopt a newer snapshot. Used by reads (debounced) and, under the lease, by
 // every mutating request so nobody ever writes on top of a stale copy.
 async function refreshFromBlob() {
-  if (!ENABLED || !db.isOpen()) return false;
+  if (!ENABLED) return false;
   try {
     const remote = await latestRemoteRev();
     if (remote <= localRev) return false;
@@ -178,7 +186,7 @@ async function refreshFromBlob() {
 }
 
 async function ensureFresh(force = false) {
-  if (!ENABLED || !db.isOpen()) return false;
+  if (!ENABLED) return false;
   const now = Date.now();
   if (!force && now - lastFreshCheck < FRESH_DEBOUNCE_MS) return false;
   lastFreshCheck = now;
@@ -271,6 +279,13 @@ async function uploadNow() {
   } catch (e) {
     // Roll the local counter back so the next attempt reuses this revision.
     try { db.prepare('UPDATE __persist SET rev = ? WHERE id = 1').run(localRev); } catch (err) { /* ignore */ }
+    // A timed-out PUT may still have landed. Under the lease that revision is ours.
+    try {
+      const { head } = require('@vercel/blob');
+      await head(snapPath(rev), { token: TOKEN });
+      localRev = rev;
+      return;
+    } catch (err) { /* genuinely not stored */ }
     throw e;
   } finally {
     try { fs.unlinkSync(tmp); } catch (e) { /* ignore */ }
@@ -279,12 +294,12 @@ async function uploadNow() {
 
 // Serialised publish for mutating requests. The response is held until the
 // snapshot lands, so the next request (from any instance) always sees it.
+// Failures are propagated: callers must not report success for an unsaved write.
 function pushNow() {
   if (!ENABLED) return Promise.resolve();
-  pushChain = pushChain
-    .then(uploadNow)
-    .catch((e) => console.error('[db] snapshot upload failed:', e.message));
-  return pushChain;
+  const run = pushChain.catch(() => {}).then(uploadNow);
+  pushChain = run.catch(() => {});
+  return run;
 }
 
 // Legacy debounced helper kept for callers that do not hold a lease.
@@ -292,7 +307,7 @@ function schedulePush() {
   if (!ENABLED) return Promise.resolve();
   return new Promise((resolve) => {
     const timer = setTimeout(() => {
-      pushNow().then(resolve);
+      pushNow().then(resolve, resolve);
     }, 350);
     timer.unref && timer.unref();
   });
