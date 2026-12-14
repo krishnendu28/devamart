@@ -89,6 +89,7 @@ export default function Home() {
   const [categories, setCategories] = useState([]);
   const [featured, setFeatured] = useState([]);
   const [kits, setKits] = useState([]);
+  const [crystals, setCrystals] = useState([]);
   const [banners, setBanners] = useState(FALLBACK_SLIDES);
   const [loading, setLoading] = useState(true);
   const navigate = useNavigate();
@@ -111,9 +112,10 @@ export default function Home() {
       api('/api/categories', { auth: false }),
       api('/api/products?featured=1', { auth: false }),
       api('/api/products?category=puja-samagri-kits&featured=1', { auth: false }),
+      api('/api/products?category=healing-crystals&featured=1', { auth: false }),
       api('/api/banners', { auth: false }),
-    ]).then(([c, f, k, b]) => {
-      setCategories(c); setFeatured(f); setKits(k);
+    ]).then(([c, f, k, cr, b]) => {
+      setCategories(c); setFeatured(f); setKits(k); setCrystals(cr);
       if (b && b.length) setBanners(b);
     }).catch(() => {}).finally(() => setLoading(false));
   }, []);
@@ -281,6 +283,19 @@ export default function Home() {
               {kits.filter(k => k.featured).slice(0, 8).map(p => <div className="reveal" key={p.id}><ProductCard product={p} /></div>)}
               {kits.filter(k => k.featured).length === 0 && featured.slice(0, 8).map(p => <div className="reveal" key={p.id}><ProductCard product={p} /></div>)}
             </div>
+
+            {crystals.length > 0 && (<>
+            <div className="section-title reveal" style={{ marginTop: 26 }}>
+              <div>
+                <span className="eyebrow">Healing energy</span>
+                <h2>Crystals</h2>
+              </div>
+              <Link to="/shop?category=healing-crystals" className="view-all">All crystals →</Link>
+            </div>
+            <div className="grid stagger">
+              {crystals.slice(0, 8).map(p => <div className="reveal" key={p.id}><ProductCard product={p} /></div>)}
+            </div>
+            </>)}
 
             {spotlight && (
               <div className="spotlight reveal">

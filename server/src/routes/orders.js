@@ -121,13 +121,17 @@ router.post('/', requireAuth('user'), orderLimiter, (req, res) => {
     return res.status(400).json({ error: `Currently unavailable or coming soon: ${names}. Please remove ${unavailable.length > 1 ? 'them' : 'it'} from your cart to continue.` });
   }
 
-  const items = cartRows.map(r => ({
-    product_id: r.id, name: r.name, price: r.price, qty: r.qty,
-    image: resolveImage(r), category: r.category_name,
-  }));
-  const subtotal = +items.reduce((s, i) => s + i.price * i.qty, 0).toFixed(2);
+  const items = cartRows.map(r => {
+    const pricePaise = r.price_paise != null ? Number(r.price_paise) : Math.round(Number(r.price || 0) * 100);
+    return {
+      product_id: r.id, name: r.name, price: +(pricePaise / 100).toFixed(2), price_paise: pricePaise, qty: r.qty,
+      image: resolveImage(r), category: r.category_name,
+    };
+  });
+  const subtotalPaise = items.reduce((s, i) => s + (i.price_paise * i.qty), 0);
+  const subtotal = +(subtotalPaise / 100).toFixed(2);
   const shipping = +shippingFor(subtotal).toFixed(2);
-  const total = +(subtotal + shipping).toFixed(2);
+  const total = +((subtotalPaise + Math.round(shipping * 100)) / 100).toFixed(2);
 
   // Validate stock before writing anything, so the customer gets a clear message.
   const short = cartRows.filter(r => Number(r.stock) < Number(r.qty));

@@ -9,15 +9,19 @@ router.use(requireAuth('user'));
 // GET /api/cart - returns cart items with product details and total
 router.get('/', (req, res) => {
   const rows = db.prepare(`
-    SELECT ci.id, ci.qty, p.id AS product_id, p.name, p.price, p.mrp, p.image, p.images, p.available, p.coming_soon, p.stock, c.slug AS category_slug
+    SELECT ci.id, ci.qty, p.id AS product_id, p.name, p.price, p.mrp, p.price_paise, p.mrp_paise, p.image, p.images, p.available, p.coming_soon, p.stock, c.slug AS category_slug
     FROM cart_items ci
     JOIN products p ON p.id = ci.product_id
     JOIN categories c ON c.id = p.category_id
     WHERE ci.user_id = ? AND p.active = 1
   `).all(req.user.id);
 
-  const items = rows.map(r => ({ ...r, product: productToView(r), line_total: +(r.price * r.qty).toFixed(2) }));
-  const total = +items.reduce((s, i) => s + i.line_total, 0).toFixed(2);
+  const items = rows.map(r => {
+    const product = productToView(r);
+    const lineTotalPaise = (product.price_paise || Math.round(Number(r.price)*100)) * r.qty;
+    return { ...r, product, price: product.price, mrp: product.mrp, line_total: +(lineTotalPaise / 100).toFixed(2) };
+  });
+  const total = +(items.reduce((s, i) => s + Math.round(i.line_total * 100), 0) / 100).toFixed(2);
   res.json({ items, count: items.reduce((s, i) => s + i.qty, 0), total });
 });
 

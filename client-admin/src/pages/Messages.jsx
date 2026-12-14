@@ -53,6 +53,13 @@ export default function Messages() {
         </div>
         <b className="muted">{filtered.length} message{filtered.length !== 1 ? 's' : ''}</b>
         <button className="btn ghost sm" onClick={() => { setLoading(true); load(); }}>↻ Refresh</button>
+
+        <a className="btn ghost sm" href={(import.meta.env.VITE_API_URL || '') + '/api/admin/messages/export.csv'} onClick={(e) => {
+          e.preventDefault();
+          const token = localStorage.getItem('dm_admin_token');
+          fetch((import.meta.env.VITE_API_URL || '') + '/api/admin/messages/export.csv', { headers: token ? { Authorization: `Bearer ${token}` } : {} })
+            .then(r => r.blob()).then(blob => { const url = URL.createObjectURL(blob); const a=document.createElement('a'); a.href=url; a.download='devamart-contact-messages.csv'; a.click(); URL.revokeObjectURL(url); });
+        }}>Export CSV</a>
       </div>
 
       <div className="panel">

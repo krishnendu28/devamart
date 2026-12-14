@@ -6,7 +6,7 @@ import Icon from '../components/Icons';
 
 export default function Contact() {
   const { data, loading } = useContent('/api/content/contact');
-  const [form, setForm] = useState({ name: '', email: '', phone: '', message: '' });
+  const [form, setForm] = useState({ name: '', email: '', phone: '', type: 'contact', subject: '', orderNo: '', message: '' });
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -18,7 +18,7 @@ export default function Contact() {
     try {
       await api('/api/content/contact', { method: 'POST', body: form, auth: false });
       toast('Message sent! We will reply within one working day.');
-      setForm({ name: '', email: '', phone: '', message: '' });
+      setForm({ name: '', email: '', phone: '', type: 'contact', subject: '', orderNo: '', message: '' });
     } catch (e2) { setErr(e2.message); }
     finally { setBusy(false); }
   }
@@ -48,6 +48,11 @@ export default function Contact() {
               <div className="field"><label>Email</label><input type="email" value={form.email} onChange={e => setForm(f => ({ ...f, email: e.target.value }))} placeholder="you@example.com" /></div>
               <div className="field"><label>Mobile</label><input value={form.phone} onChange={e => setForm(f => ({ ...f, phone: e.target.value }))} placeholder="10-digit number" maxLength={10} /></div>
             </div>
+            <div className="field-row">
+              <div className="field"><label>Type</label><select value={form.type} onChange={e => setForm(f => ({ ...f, type: e.target.value }))}><option value="contact">General contact</option><option value="feedback">Feedback</option><option value="support">Product/support</option><option value="order">Order help</option></select></div>
+              <div className="field"><label>Order number (optional)</label><input value={form.orderNo} onChange={e => setForm(f => ({ ...f, orderNo: e.target.value }))} placeholder="DM..." /></div>
+            </div>
+            <div className="field"><label>Subject (optional)</label><input value={form.subject} onChange={e => setForm(f => ({ ...f, subject: e.target.value }))} placeholder="Short subject" maxLength={120} /></div>
             <div className="field"><label>Message *</label><textarea rows={5} value={form.message} onChange={e => setForm(f => ({ ...f, message: e.target.value }))} placeholder="How can we help?" /></div>
             <button className="btn block" disabled={busy}>{busy ? 'Sending…' : 'Send Message'}</button>
           </form>

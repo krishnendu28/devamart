@@ -205,6 +205,26 @@ CREATE TABLE IF NOT EXISTS daily_totals (
   if (!productCols.includes('images')) conn.exec("ALTER TABLE products ADD COLUMN images TEXT DEFAULT '[]'");
   if (!productCols.includes('available')) conn.exec('ALTER TABLE products ADD COLUMN available INTEGER DEFAULT 1');
   if (!productCols.includes('coming_soon')) conn.exec('ALTER TABLE products ADD COLUMN coming_soon INTEGER DEFAULT 0');
+  if (!productCols.includes('availability_changed_at')) conn.exec('ALTER TABLE products ADD COLUMN availability_changed_at TEXT');
+  if (!productCols.includes('price_paise')) conn.exec('ALTER TABLE products ADD COLUMN price_paise INTEGER');
+  if (!productCols.includes('mrp_paise')) conn.exec('ALTER TABLE products ADD COLUMN mrp_paise INTEGER');
+  conn.exec("UPDATE products SET price_paise = CAST(ROUND(price * 100) AS INTEGER) WHERE price_paise IS NULL AND price IS NOT NULL");
+  conn.exec("UPDATE products SET mrp_paise = CAST(ROUND(mrp * 100) AS INTEGER) WHERE mrp_paise IS NULL AND mrp IS NOT NULL");
+  conn.exec("UPDATE products SET availability_changed_at = COALESCE(availability_changed_at, updated_at, created_at) WHERE availability_changed_at IS NULL");
+
+  conn.exec(`CREATE TABLE IF NOT EXISTS price_audit (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    product_id INTEGER NOT NULL,
+    old_price_paise INTEGER,
+    new_price_paise INTEGER,
+    old_mrp_paise INTEGER,
+    new_mrp_paise INTEGER,
+    changed_by INTEGER,
+    changed_by_email TEXT,
+    source TEXT DEFAULT 'admin',
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    FOREIGN KEY (product_id) REFERENCES products(id)
+  )`);
 
   // Migration: customer profile fields used by the admin Customers list
   const userCols = conn.prepare('PRAGMA table_info(users)').all().map((c) => c.name);

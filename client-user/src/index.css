@@ -82,7 +82,10 @@ input, select, textarea { font-family: inherit; }
 .stagger > *:nth-child(9) { --d: 8; }
 .stagger > *:nth-child(10) { --d: 9; }
 @media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
   .reveal { transition: none; opacity: 1; transform: none; }
+  .track { animation: none; }
 }
 
 /* ---------- Top announcement strip ---------- */
@@ -118,9 +121,9 @@ header.site {
   width: 48px; height: 48px; border-radius: 15px; display: grid; place-items: center;
   background: linear-gradient(135deg, var(--gold), var(--gold-2));
   color: var(--on-gold); box-shadow: 0 10px 24px rgba(212, 175, 55, .3); position: relative; overflow: hidden;
-  transform: rotate(-4deg); transition: transform .2s;
+  transform: none; transition: transform .2s;
 }
-.brand .logo:hover { transform: rotate(0deg) scale(1.06); }
+.brand .logo:hover { transform: scale(1.06); }
 .brand .logo::after {
   content: ''; position: absolute; top: 0; left: -120%; width: 55%; height: 100%;
   background: linear-gradient(105deg, transparent, rgba(255, 255, 255, .5), transparent);
@@ -469,7 +472,7 @@ header.site {
 .auth-card::before { content: ''; position: absolute; top: -60px; right: -60px; width: 170px; height: 170px; border-radius: 50%; background: radial-gradient(circle, rgba(212, 175, 55, .14), transparent 70%); }
 .auth-card .logo-big {
   width: 66px; height: 66px; border-radius: 20px; background: linear-gradient(135deg, var(--gold), var(--gold-2));
-  color: var(--on-gold); display: grid; place-items: center; font-size: 30px; margin: 0 auto 14px; box-shadow: 0 14px 34px rgba(212, 175, 55, .3); transform: rotate(-4deg);
+  color: var(--on-gold); display: grid; place-items: center; font-size: 30px; margin: 0 auto 14px; box-shadow: 0 14px 34px rgba(212, 175, 55, .3); transform: none;
 }
 .auth-card h1, .auth-card h2 { text-align: center; color: var(--ink); margin-bottom: 4px; }
 .auth-card .muted-center { text-align: center; color: var(--muted); font-size: .92rem; margin-bottom: 22px; }
@@ -1229,3 +1232,17 @@ footer.site::after { color: var(--gold); }
   .coming-soon-box { padding: 15px; }
   .coming-soon-box .btn.wa { width: 100%; }
 }
+
+/* Devam intro */
+.devam-intro { position: relative; padding: 14px 12px 10px; margin: 4px 0 10px; border-radius: 18px; background: linear-gradient(180deg, rgba(255,246,226,.96), rgba(255,255,255,.92)); border: 1px solid rgba(200,150,46,.25); text-align: center; overflow: hidden; }
+.devam-smoke { position:absolute; left:10%; right:10%; bottom:-10px; height:80px; background: radial-gradient(ellipse at 50% 100%, rgba(180,160,140,.35), rgba(255,255,255,0) 70%); filter: blur(6px); animation: smokeRise 2.2s ease-out both; }
+.devam-genie { position: relative; display:flex; flex-direction:column; align-items:center; gap:2px; animation: genieRise 1.2s cubic-bezier(.2,.8,.2,1) both; }
+.devam-aura { position:absolute; width:110px; height:110px; border-radius:50%; background: radial-gradient(circle, rgba(255,228,140,.65), rgba(200,150,46,.08) 60%, transparent 72%); filter: blur(2px); }
+.devam-face { font-size: 52px; line-height:1; filter: drop-shadow(0 10px 18px rgba(90,26,14,.2)); }
+.devam-hands { font-size: 28px; margin-top:-4px; animation: pranam 1.4s ease-in-out .7s both; }
+.devam-intro-text { position:relative; margin: 8px 0 6px; color:#5a3a1e; font-size:.92rem; }
+.devam-skip { position:relative; border:0; background:transparent; color:#8a5a12; font-weight:700; font-size:.78rem; text-decoration:underline; cursor:pointer; }
+@keyframes genieRise { from { opacity:0; transform: translateY(38px) scale(.92); filter: blur(2px);} to { opacity:1; transform: translateY(0) scale(1); filter: blur(0);} }
+@keyframes pranam { 0% { transform: translateY(0) scale(1);} 40% { transform: translateY(-2px) scale(1.05);} 100% { transform: translateY(0) scale(1);} }
+@keyframes smokeRise { from { opacity:.1; transform: translateY(18px) scale(.9);} to { opacity:.9; transform: translateY(-18px) scale(1.1);} }
+@media (prefers-reduced-motion: reduce) { .devam-smoke,.devam-genie,.devam-hands { animation: none !important; } }

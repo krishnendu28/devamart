@@ -65,7 +65,7 @@ svg { vertical-align: -2px; }
 .sidebar .brand .logo {
   width: 46px; height: 46px; border-radius: 14px; background: linear-gradient(135deg, var(--gold), var(--gold-2));
   display: grid; place-items: center; font-size: 22px; color: var(--on-gold); box-shadow: 0 10px 24px rgba(212, 175, 55, .3);
-  transform: rotate(-4deg);
+  transform: none;
 }
 .sidebar .logo svg { display: block; margin: auto; }
 .sidebar .brand .logo img { width: 100%; height: 100%; object-fit: cover; border-radius: inherit; display: block; }
@@ -252,7 +252,7 @@ select:focus, input:focus, textarea:focus { border-color: var(--gold); box-shado
 .auth-card::before { content: ''; position: absolute; top: -70px; right: -70px; width: 180px; height: 180px; border-radius: 50%; background: radial-gradient(circle, rgba(212, 175, 55, .16), transparent 70%); }
 .auth-card .logo {
   width: 68px; height: 68px; border-radius: 20px; background: linear-gradient(135deg, var(--gold), var(--gold-2));
-  color: var(--on-gold); display: grid; place-items: center; font-size: 30px; margin: 0 auto 14px; box-shadow: 0 14px 34px rgba(212, 175, 55, .3); transform: rotate(-4deg);
+  color: var(--on-gold); display: grid; place-items: center; font-size: 30px; margin: 0 auto 14px; box-shadow: 0 14px 34px rgba(212, 175, 55, .3); transform: none;
 }
 .auth-card .logo svg { display: block; margin: auto; }
 .auth-card .logo img { width: 100%; height: 100%; object-fit: cover; border-radius: inherit; display: block; }
@@ -446,3 +446,8 @@ select:focus, input:focus, textarea:focus { border-color: var(--gold); box-shado
 }
 .revenue-lock-note svg { color: var(--gold-2); flex: 0 0 auto; margin-top: 2px; }
 .revenue-lock-note b { color: #4a3a09; }
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+}

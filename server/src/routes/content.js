@@ -70,17 +70,23 @@ router.get('/contact', (req, res) => {
 });
 
 router.post('/contact', rateLimit({ windowMs: 60 * 60 * 1000, max: 8 }), (req, res) => {
-  const { name, email, phone, message } = req.body || {};
+  const { name, email, phone, message, type, subject, orderNo } = req.body || {};
   const cleanName = cleanText(name, 80);
   const cleanMessage = cleanText(message, 4000);
   const cleanEmail = normalizeEmail(email).slice(0, 254);
   const cleanPhone = normalizePhone(phone);
+  const cleanType = ['contact', 'feedback', 'support', 'order'].includes(String(type || 'contact').toLowerCase()) ? String(type || 'contact').toLowerCase() : 'contact';
+  const cleanSubject = cleanText(subject, 120);
+  const cleanOrderNo = cleanText(orderNo, 40).toUpperCase();
   if (cleanName.length < 2) return res.status(400).json({ error: 'Please enter your name (at least 2 characters).' });
   if (cleanMessage.length < 10) return res.status(400).json({ error: 'Please enter a message of at least 10 characters.' });
   if (cleanEmail && !isValidEmail(cleanEmail)) return res.status(400).json({ error: 'Please enter a valid email address' });
   if (cleanPhone && (cleanPhone.length < 10 || cleanPhone.length > 15)) return res.status(400).json({ error: 'Please enter a valid phone number' });
+  const msg = cleanSubject ? `[${cleanType.toUpperCase()}${cleanOrderNo ? ' ' + cleanOrderNo : ''}] ${cleanSubject}
+
+${cleanMessage}` : cleanMessage;
   db.prepare('INSERT INTO contact_messages (name, email, phone, message) VALUES (?,?,?,?)')
-    .run(cleanName, cleanEmail || null, cleanPhone || null, cleanMessage);
+    .run(cleanName, cleanEmail || null, cleanPhone || null, msg);
   res.status(201).json({ ok: true, message: 'Thank you! Our team will get back to you within one working day.' });
 });
 

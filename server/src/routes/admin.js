@@ -184,11 +184,12 @@ router.patch('/orders/:id/payment', (req, res) => {
   if (!order) return res.status(404).json({ error: 'Order not found' });
   if (order.payment_method === 'online') return res.status(400).json({ error: 'Online orders update automatically after payment' });
 
+  // D8: COD is disabled. Keep endpoint only for legacy/manual online reconciliation.
   const status = paymentStatus === 'paid' ? 'paid' : 'pending';
   db.prepare(`UPDATE orders SET payment_status=?, updated_at=datetime('now') WHERE id=?`).run(status, order.id);
   if (status === 'paid') {
     db.prepare(`INSERT INTO payments (order_id, amount, method, gateway, status, paid_at) VALUES (?,?,?,?,?,datetime('now'))`)
-      .run(order.id, amountReceived || order.total, 'cod', 'cash', 'paid');
+      .run(order.id, amountReceived || order.total, 'online', 'manual', 'paid');
   }
   try { refreshDailyTotals(); } catch (e) { /* best-effort */ }
   const updated = orderView(db.prepare('SELECT * FROM orders WHERE id=?').get(order.id));
@@ -206,6 +207,81 @@ function imagesOfProduct(p) {
   try { const a = JSON.parse(p.images || '[]'); return Array.isArray(a) ? a.filter(Boolean).slice(0, 5) : []; } catch (e) { return []; }
 }
 
+router.get('/products/availability-dry-run', (req, res) => {
+  // D5: show what would be turned OFF/ON before applying. No data is changed.
+  const only = String(req.query.only || 'crystals');
+  const target = req.query.available === '0' ? 0 : 1;
+  const rows = db.prepare(`
+    SELECT p.id, p.name, p.available, c.slug AS category_slug, c.name AS category_name
+    FROM products p JOIN categories c ON c.id = p.category_id
+    WHERE p.active=1
+    ORDER BY c.name, p.name
+  `).all();
+  const isCrystal = (r) => r.category_slug === 'healing-crystals' || /crystal/i.test(r.category_name || '');
+  const affected = rows.filter((r) => {
+    const shouldBeOn = only === 'crystals' ? isCrystal(r) : (target === 1);
+    const desired = only === 'crystals' ? (shouldBeOn ? 1 : 0) : target;
+    return Number(r.available ?? 1) !== desired;
+  }).map((r) => ({
+    id: r.id, name: r.name, category: r.category_name,
+    from: Number(r.available ?? 1) === 1 ? 'available' : 'coming_soon',
+    to: (only === 'crystals' ? (isCrystal(r) ? 1 : 0) : target) === 1 ? 'available' : 'coming_soon',
+  }));
+  res.json({
+    dryRun: true,
+    mode: only === 'crystals' ? 'only-crystals-on' : `set-${target ? 'on' : 'off'}`,
+    affectedCount: affected.length,
+    affected: affected.slice(0, 200),
+    note: 'No changes applied. To apply, POST /api/admin/products/availability-apply with {mode:"only-crystals-on", confirm:true}.'
+  });
+});
+
+router.post('/products/availability-apply', (req, res) => {
+  // D5: reversible bulk availability toggle. Requires explicit confirm.
+  const { mode, confirm, productIds, available } = req.body || {};
+  if (confirm !== true) return res.status(400).json({ error: 'Confirmation required. Run dry-run first and resend with confirm:true.' });
+
+  let affected = 0;
+  const tx = db.transaction(() => {
+    if (mode === 'only-crystals-on') {
+      const rows = db.prepare(`SELECT p.id, p.available, c.slug AS category_slug, c.name AS category_name FROM products p JOIN categories c ON c.id=p.category_id WHERE p.active=1`).all();
+      const upd = db.prepare(`UPDATE products SET available=?, availability_changed_at=datetime('now'), updated_at=datetime('now') WHERE id=?`);
+      for (const r of rows) {
+        const isCrystal = r.category_slug === 'healing-crystals' || /crystal/i.test(r.category_name || '');
+        const desired = isCrystal ? 1 : 0;
+        if (Number(r.available ?? 1) !== desired) { upd.run(desired, r.id); affected++; }
+      }
+      return;
+    }
+    if (Array.isArray(productIds) && productIds.length) {
+      const desired = available ? 1 : 0;
+      const upd = db.prepare(`UPDATE products SET available=?, availability_changed_at=datetime('now'), updated_at=datetime('now') WHERE id=?`);
+      const get = db.prepare(`SELECT id, available FROM products WHERE id=?`);
+      for (const id of productIds) {
+        const row = get.get(id);
+        if (!row) continue;
+        if (Number(row.available ?? 1) !== desired) { upd.run(desired, id); affected++; }
+      }
+      return;
+    }
+    throw new Error('Unsupported mode. Use mode:"only-crystals-on" or provide productIds + available.');
+  });
+
+  try { tx(); } catch (e) { return res.status(400).json({ error: e.message }); }
+  const io = req.app.get('io');
+  if (io) io.emit('products:changed', { action: 'availability-bulk', affected });
+  res.json({ ok: true, affected, message: `Updated availability for ${affected} product(s). Reversible by running the opposite apply.` });
+});
+
+router.get('/price-audit', (req, res) => {
+  const rows = db.prepare(`
+    SELECT pa.*, p.name AS product_name
+    FROM price_audit pa LEFT JOIN products p ON p.id = pa.product_id
+    ORDER BY pa.id DESC LIMIT 500
+  `).all();
+  res.json(rows);
+});
+
 router.get('/products', (req, res) => {
   const rows = db.prepare(`
     SELECT p.*, c.slug AS category_slug, c.name AS category_name
@@ -215,22 +291,38 @@ router.get('/products', (req, res) => {
   res.json(rows.map(productToView));
 });
 
+function parseInr(value, name) {
+  const n = Number(value);
+  if (!Number.isFinite(n) || n <= 0) return { error: `${name} must be greater than 0` };
+  const paise = Math.round(n * 100);
+  if (Math.abs(paise - n * 100) > 0.0001) return { error: `${name} can have at most 2 decimals` };
+  return { rupees: paise / 100, paise };
+}
+
 router.post('/products', (req, res) => {
   const p = req.body || {};
-  if (!p.name || !p.price || !p.category_id) return res.status(400).json({ error: 'Name, price and category are required' });
+  if (!p.name || p.price == null || !p.category_id) return res.status(400).json({ error: 'Name, price and category are required' });
+  const price = parseInr(p.price, 'Price');
+  if (price.error) return res.status(400).json({ error: price.error });
+  const mrp = parseInr(p.mrp ?? p.price, 'MRP');
+  if (mrp.error) return res.status(400).json({ error: mrp.error });
+  const stock = Math.max(0, parseInt(p.stock ?? 100, 10) || 0);
   const imgs = normImages(p.images);
   if (!imgs.length && p.image) imgs.push(String(p.image).trim());
+  const available = p.available === undefined ? 1 : (p.available ? 1 : 0);
   const info = db.prepare(`
-    INSERT INTO products (sku, name, category_id, description, price, mrp, image, images, stock, available, coming_soon, active, featured, checklist, instructions)
-    VALUES (?,?,?,?,?,?,?,?,?,?,?,1,?,?,?)
+    INSERT INTO products (sku, name, category_id, description, price, mrp, image, images, stock, available, coming_soon, active, featured, checklist, instructions, price_paise, mrp_paise, availability_changed_at)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,datetime('now'))
   `).run(
-    p.sku || '', p.name, p.category_id, p.description || '', +p.price, p.mrp || +p.price,
-    imgs[0] || '', JSON.stringify(imgs), p.stock ?? 100,
-    p.available === undefined ? 1 : (p.available ? 1 : 0),
+    p.sku || '', p.name, p.category_id, p.description || '', price.rupees, mrp.rupees,
+    imgs[0] || '', JSON.stringify(imgs), stock,
+    available,
     p.coming_soon ? 1 : 0,
+    p.active === undefined ? 1 : (p.active ? 1 : 0),
     p.featured ? 1 : 0,
     JSON.stringify(Array.isArray(p.checklist) ? p.checklist : []),
-    JSON.stringify(Array.isArray(p.instructions) ? p.instructions : [])
+    JSON.stringify(Array.isArray(p.instructions) ? p.instructions : []),
+    price.paise, mrp.paise
   );
 
   const product = productToView(db.prepare(`SELECT p.*, c.name AS category_name, c.slug AS category_slug FROM products p JOIN categories c ON c.id=p.category_id WHERE p.id=?`).get(info.lastInsertRowid));
@@ -247,23 +339,45 @@ router.patch('/products/:id', (req, res) => {
   const imgs = p.images !== undefined ? normImages(p.images) : imagesOfProduct(existing);
   const primary = imgs[0] || (p.image !== undefined ? String(p.image).trim() : existing.image);
 
-  db.prepare(`
-    UPDATE products SET
-      sku=?, name=?, category_id=?, description=?, price=?, mrp=?, image=?, images=?, stock=?, available=?, coming_soon=?, active=?, featured=?, checklist=?, instructions=?, updated_at=datetime('now')
-    WHERE id=?
-  `).run(
-    p.sku ?? existing.sku, p.name ?? existing.name, p.category_id ?? existing.category_id,
-    p.description ?? existing.description, +(p.price ?? existing.price), +(p.mrp ?? existing.mrp ?? existing.price),
-    primary, JSON.stringify(imgs),
-    +(p.stock ?? existing.stock),
-    p.available === undefined ? (existing.available ?? 1) : (p.available ? 1 : 0),
-    p.coming_soon === undefined ? (existing.coming_soon ? 1 : 0) : (p.coming_soon ? 1 : 0),
-    p.active === undefined ? existing.active : (p.active ? 1 : 0),
-    p.featured === undefined ? (existing.featured ? 1 : 0) : (p.featured ? 1 : 0),
-    p.checklist !== undefined ? JSON.stringify(p.checklist) : existing.checklist,
-    p.instructions !== undefined ? JSON.stringify(p.instructions) : existing.instructions,
-    existing.id
-  );
+  const price = p.price !== undefined ? parseInr(p.price, 'Price') : { rupees: +existing.price, paise: Math.round(+existing.price * 100) };
+  if (price.error) return res.status(400).json({ error: price.error });
+  const mrp = p.mrp !== undefined ? parseInr(p.mrp, 'MRP') : { rupees: +(existing.mrp ?? existing.price), paise: Math.round(+(existing.mrp ?? existing.price) * 100) };
+  if (mrp.error) return res.status(400).json({ error: mrp.error });
+  const stock = p.stock !== undefined ? Math.max(0, parseInt(p.stock, 10) || 0) : +existing.stock;
+  const available = p.available === undefined ? (existing.available ?? 1) : (p.available ? 1 : 0);
+  const comingSoon = p.coming_soon === undefined ? (existing.coming_soon ? 1 : 0) : (p.coming_soon ? 1 : 0);
+  const active = p.active === undefined ? existing.active : (p.active ? 1 : 0);
+  const featured = p.featured === undefined ? (existing.featured ? 1 : 0) : (p.featured ? 1 : 0);
+  const availabilityChanged = Number(available) !== Number(existing.available ?? 1);
+
+  const tx = db.transaction(() => {
+    db.prepare(`
+      UPDATE products SET
+        sku=?, name=?, category_id=?, description=?, price=?, mrp=?, image=?, images=?, stock=?, available=?, coming_soon=?, active=?, featured=?, checklist=?, instructions=?, price_paise=?, mrp_paise=?, availability_changed_at=?, updated_at=datetime('now')
+      WHERE id=?
+    `).run(
+      p.sku ?? existing.sku, p.name ?? existing.name, p.category_id ?? existing.category_id,
+      p.description ?? existing.description, price.rupees, mrp.rupees,
+      primary, JSON.stringify(imgs),
+      stock,
+      available,
+      comingSoon,
+      active,
+      featured,
+      p.checklist !== undefined ? JSON.stringify(p.checklist) : existing.checklist,
+      p.instructions !== undefined ? JSON.stringify(p.instructions) : existing.instructions,
+      price.paise, mrp.paise,
+      availabilityChanged ? new Date().toISOString() : (existing.availability_changed_at || null),
+      existing.id
+    );
+    const oldPricePaise = Math.round(+existing.price * 100);
+    const oldMrpPaise = Math.round(+(existing.mrp ?? existing.price) * 100);
+    if (oldPricePaise !== price.paise || oldMrpPaise !== mrp.paise) {
+      db.prepare(`INSERT INTO price_audit (product_id, old_price_paise, new_price_paise, old_mrp_paise, new_mrp_paise, changed_by, changed_by_email, source) VALUES (?,?,?,?,?,?,?,?)`)
+        .run(existing.id, oldPricePaise, price.paise, oldMrpPaise, mrp.paise, req.user?.id || null, req.user?.email || null, 'admin');
+    }
+  });
+  tx();
 
   const product = productToView(db.prepare(`SELECT p.*, c.name AS category_name, c.slug AS category_slug FROM products p JOIN categories c ON c.id=p.category_id WHERE p.id=?`).get(existing.id));
   const io = req.app.get('io');
@@ -373,6 +487,19 @@ router.get('/login-logs', (req, res) => {
 router.get('/messages', (req, res) => {
   const rows = db.prepare('SELECT * FROM contact_messages ORDER BY id DESC LIMIT 300').all();
   res.json(rows.map(m => ({ ...m, read: !!m.is_read })));
+});
+
+router.get('/messages/export.csv', (req, res) => {
+  const rows = db.prepare('SELECT * FROM contact_messages ORDER BY id DESC LIMIT 2000').all();
+  const header = ['id', 'created_at', 'name', 'email', 'phone', 'is_read', 'message'];
+  const esc = (v) => {
+    const s = String(v ?? '');
+    return /[\",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  };
+  const csv = [header.join(','), ...rows.map((r) => header.map((k) => esc(r[k])).join(','))].join('\n');
+  res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+  res.setHeader('Content-Disposition', 'attachment; filename="devamart-contact-messages.csv"');
+  res.send(csv);
 });
 
 router.patch('/messages/:id/read', (req, res) => {

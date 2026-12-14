@@ -114,15 +114,27 @@ export default function Products() {
 
   return (
     <>
-      <div className="toolbar">
-        <input placeholder="Search name / SKU…" value={search} onChange={e => setSearch(e.target.value)} style={{ width: 220 }} />
+            <div className="toolbar">
+        <input placeholder="Search name / SKU..." value={search} onChange={e => setSearch(e.target.value)} style={{ width: 220 }} />
         <select value={catFilter} onChange={e => setCatFilter(e.target.value)}>
           <option value="">All categories</option>
           {categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
         </select>
-        <button className="btn gold" onClick={openAdd}>＋ Add Product</button>
+        <button className="btn gold" onClick={openAdd}>+ Add Product</button>
+        <button className="btn ghost" onClick={async () => {
+          try {
+            const d = await api('/api/admin/products/availability-dry-run?only=crystals');
+            if (!d.affectedCount) return toast('Dry-run: no availability changes needed.');
+            if (confirm(`Dry-run (no changes): ${d.affectedCount} product(s) would change. Only Crystals will be ON; others OFF.\n\nApply now? Reversible via opposite apply.`)) {
+              const r = await api('/api/admin/products/availability-apply', { method: 'POST', body: { mode: 'only-crystals-on', confirm: true } });
+              toast(r.message || 'Applied'); await load();
+            } else {
+              toast(`Dry-run only: ${d.affectedCount} product(s) would change. No changes applied.`);
+            }
+          } catch (e) { toast('Error: ' + e.message); }
+        }}>Dry-run: Only Crystals ON</button>
         <b className="muted">{filtered.length} products</b>
-        <span className="muted small">Changes go live to users instantly</span>
+        <span className="muted small">Price/availability changes go live to users instantly</span>
       </div>
 
       <div className="panel">
