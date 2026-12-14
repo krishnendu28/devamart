@@ -7,6 +7,8 @@ const {
   normalizeEmail, normalizePhone, cleanText, isValidEmail, clientIp, rateLimit,
 } = require('../security');
 
+const persist = require('../persist');
+
 const router = express.Router();
 
 // Brute-force protection for every credential endpoint.
@@ -36,7 +38,11 @@ function markLogin(user, req) {
 }
 
 // POST /api/auth/signup
-router.post('/signup', authLimiter, (req, res) => {
+router.post('/signup', authLimiter, (req, res, next) => {
+  createAccount(req, res).catch(next);
+});
+
+async function createAccount(req, res) {
   const body = req.body || {};
   const name = cleanText(body.name, 80);
   const email = normalizeEmail(body.email);
@@ -50,7 +56,13 @@ router.post('/signup', authLimiter, (req, res) => {
   if (password.length > 72) return res.status(400).json({ error: 'Password must be 72 characters or fewer' });
   if (phone && (phone.length < 10 || phone.length > 15)) return res.status(400).json({ error: 'Please enter a valid mobile number' });
 
-  const existing = db.prepare('SELECT id FROM users WHERE lower(email)=lower(?)').get(email);
+  let existing = db.prepare('SELECT id FROM users WHERE lower(email)=lower(?)').get(email);
+  if (!existing) {
+    // A neighbouring serverless instance may already hold this address.
+    if (await persist.refreshFromBlob()) {
+      existing = db.prepare('SELECT id FROM users WHERE lower(email)=lower(?)').get(email);
+    }
+  }
   if (existing) return res.status(409).json({ error: 'An account with this email already exists. Please login instead.' });
 
   const hash = bcrypt.hashSync(password, 10);
@@ -62,16 +74,26 @@ router.post('/signup', authLimiter, (req, res) => {
   const user = db.prepare('SELECT * FROM users WHERE id=?').get(info.lastInsertRowid);
   logLogin({ email: user.email, role: 'user', portal: 'user', success: true, req });
   res.status(201).json({ token: signToken(user), user: publicUser(user) });
-});
+}
 
 // POST /api/auth/login
-router.post('/login', authLimiter, (req, res) => {
+router.post('/login', authLimiter, (req, res, next) => {
+  loginUser(req, res).catch(next);
+});
+
+async function loginUser(req, res) {
   const body = req.body || {};
   const email = normalizeEmail(body.email);
   const password = String(body.password || '');
   if (!email || !password) return res.status(400).json({ error: 'Email and password are required' });
 
-  const user = db.prepare('SELECT * FROM users WHERE lower(email)=lower(?)').get(email);
+  let user = db.prepare('SELECT * FROM users WHERE lower(email)=lower(?)').get(email);
+  if (!user) {
+    // The account may have been created on another instance seconds ago.
+    if (await persist.refreshFromBlob()) {
+      user = db.prepare('SELECT * FROM users WHERE lower(email)=lower(?)').get(email);
+    }
+  }
   const matches = bcrypt.compareSync(password, user ? user.password_hash : DUMMY_HASH);
 
   if (!user || !matches) {
@@ -87,7 +109,7 @@ router.post('/login', authLimiter, (req, res) => {
   logLogin({ email: user.email, role: 'user', portal: 'user', success: true, req });
   const fresh = db.prepare('SELECT * FROM users WHERE id=?').get(user.id);
   res.json({ token: signToken(fresh), user: publicUser(fresh) });
-});
+}
 
 // POST /api/auth/admin-login
 router.post('/admin-login', authLimiter, (req, res) => {
