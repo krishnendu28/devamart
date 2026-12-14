@@ -60,8 +60,6 @@ export function CartProvider({ children }) {
 
   // Signing in adopts the guest cart once, so nothing is lost at the login step.
   useEffect(() => {
-    const key = KEY(userId);
-    currentKey.current = key;
     let mine = read(userId);
     const guest = read(null);
     if (userId && guest.length) {
