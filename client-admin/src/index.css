@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,600&family=Jost:wght@400;500;600;700;800&display=swap');
+/* D12: no render-blocking remote font import; system/devanagari fallbacks. */
 
 :root {
   /* Cream & white theme — ivory canvas, white cards, deep-brown ink */

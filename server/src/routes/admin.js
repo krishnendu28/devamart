@@ -270,6 +270,7 @@ router.post('/products/availability-apply', (req, res) => {
   try { tx(); } catch (e) { return res.status(400).json({ error: e.message }); }
   const io = req.app.get('io');
   if (io) io.emit('products:changed', { action: 'availability-bulk', affected });
+  req.app.locals.emitChange && req.app.locals.emitChange('products:changed', { action: 'availability-bulk', affected });
   res.json({ ok: true, affected, message: `Updated availability for ${affected} product(s). Reversible by running the opposite apply.` });
 });
 
@@ -328,6 +329,7 @@ router.post('/products', (req, res) => {
   const product = productToView(db.prepare(`SELECT p.*, c.name AS category_name, c.slug AS category_slug FROM products p JOIN categories c ON c.id=p.category_id WHERE p.id=?`).get(info.lastInsertRowid));
   const io = req.app.get('io');
   if (io) io.emit('product:changed', { action: 'created', product });
+  req.app.locals.emitChange && req.app.locals.emitChange('product:changed', { action: 'created', product });
   res.status(201).json({ ok: true, product });
 });
 
@@ -382,6 +384,7 @@ router.patch('/products/:id', (req, res) => {
   const product = productToView(db.prepare(`SELECT p.*, c.name AS category_name, c.slug AS category_slug FROM products p JOIN categories c ON c.id=p.category_id WHERE p.id=?`).get(existing.id));
   const io = req.app.get('io');
   if (io) io.emit('product:changed', { action: 'updated', product });
+  req.app.locals.emitChange && req.app.locals.emitChange('product:changed', { action: 'updated', product });
   res.json({ ok: true, product });
 });
 
@@ -447,6 +450,7 @@ router.post('/banners', (req, res) => {
   const banner = db.prepare('SELECT * FROM banners WHERE id=?').get(info.lastInsertRowid);
   const io = req.app.get('io');
   if (io) io.emit('banners:changed');
+  req.app.locals.emitChange && req.app.locals.emitChange('banners:changed', {});
   res.status(201).json({ ok: true, banner });
 });
 
@@ -464,6 +468,7 @@ router.patch('/banners/:id', (req, res) => {
   );
   const io = req.app.get('io');
   if (io) io.emit('banners:changed');
+  req.app.locals.emitChange && req.app.locals.emitChange('banners:changed', {});
   res.json({ ok: true, banner: db.prepare('SELECT * FROM banners WHERE id=?').get(existing.id) });
 });
 
@@ -473,6 +478,7 @@ router.delete('/banners/:id', (req, res) => {
   db.prepare('DELETE FROM banners WHERE id=?').run(existing.id);
   const io = req.app.get('io');
   if (io) io.emit('banners:changed');
+  req.app.locals.emitChange && req.app.locals.emitChange('banners:changed', {});
   res.json({ ok: true });
 });
 

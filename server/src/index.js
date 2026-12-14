@@ -134,6 +134,32 @@ app.get('/api/health', (req, res) => {
   });
 });
 
+// D14: lightweight realtime fallback (SSE). Works without Redis; socket.io remains primary.
+// Clients should reconnect automatically; on reconnect they refetch state.
+app.get('/api/events', (req, res) => {
+  res.setHeader('Content-Type', 'text/event-stream');
+  res.setHeader('Cache-Control', 'no-cache, no-transform');
+  res.setHeader('Connection', 'keep-alive');
+  res.setHeader('X-Accel-Buffering', 'no');
+  res.flushHeaders && res.flushHeaders();
+  res.write(`event: hello\ndata: ${JSON.stringify({ ok: true, ts: Date.now() })}\n\n`);
+  const onEvent = (payload) => {
+    try { res.write(`event: change\ndata: ${JSON.stringify(payload)}\n\n`); } catch {}
+  };
+  app.locals.sseClients = app.locals.sseClients || new Set();
+  app.locals.sseClients.add(onEvent);
+  const ping = setInterval(() => { try { res.write(': ping\n\n'); } catch {} }, 25000);
+  req.on('close', () => { clearInterval(ping); app.locals.sseClients && app.locals.sseClients.delete(onEvent); });
+});
+
+app.locals.emitChange = (event, data) => {
+  const payload = { event, data, ts: Date.now() };
+  try { io.emit(event, data); } catch {}
+  if (app.locals.sseClients) {
+    for (const fn of app.locals.sseClients) { try { fn(payload); } catch {} }
+  }
+};
+
 app.use('/api/auth', require('./routes/auth'));
 app.use('/api/addresses', require('./routes/addresses'));
 app.use('/api', require('./routes/products'));

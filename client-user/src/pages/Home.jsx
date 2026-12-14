@@ -122,6 +122,15 @@ export default function Home() {
 
   useEffect(() => { loadData(); }, [loadData]);
 
+  // D14 realtime fallback: refresh live sections on SSE/socket change events.
+  useEffect(() => {
+    const s = getSocket();
+    const on = () => { loadData(); };
+    s.on('product:changed', on); s.on('products:changed', on); s.on('banners:changed', on);
+    const off = connectEvents(on);
+    return () => { s.off('product:changed', on); s.off('products:changed', on); s.off('banners:changed', on); off(); };
+  }, [loadData]);
+
   // Realtime: prices, images, availability and banners update without a reload.
   useEffect(() => {
     const s = getSocket();

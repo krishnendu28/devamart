@@ -51,4 +51,26 @@ export function getSocket() {
   return connectSocket(getToken());
 }
 
-export const money = (n) => `₹${Number(n || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}`;
+// D14: SSE fallback for realtime updates (reconnects automatically).
+export function connectEvents(onChange) {
+  if (typeof window === 'undefined' || !window.EventSource) return () => {};
+  let es;
+  let closed = false;
+  const open = () => {
+    if (closed) return;
+    try {
+      es = new EventSource(`${API}/api/events`);
+      es.addEventListener('change', (e) => {
+        try { onChange(JSON.parse(e.data)); } catch { onChange({}); }
+      });
+      es.onerror = () => {
+        try { es.close(); } catch {}
+        if (!closed) setTimeout(open, 3000);
+      };
+    } catch {}
+  };
+  open();
+  return () => { closed = true; try { es && es.close(); } catch {} };
+}
+
+export const money = (n) => `Rs.${Number(n || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}`;

@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useCallback, useState } from 'react';
-import { api, getSocket } from '../api';
+import { api, getSocket, connectEvents } from '../api';
 import { useAuth } from './AuthContext';
 import { toast } from '../components/Toast';
 
@@ -96,7 +96,9 @@ export function CartProvider({ children }) {
     const on = () => refresh();
     s.on('product:changed', on);
     s.on('categories:changed', on);
-    return () => { s.off('product:changed', on); s.off('categories:changed', on); };
+    s.on('products:changed', on);
+    const offSse = connectEvents(() => refresh());
+    return () => { s.off('product:changed', on); s.off('categories:changed', on); s.off('products:changed', on); offSse(); };
   }, [refresh]);
 
   async function add(productOrId, qty = 1) {
