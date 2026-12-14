@@ -8,6 +8,7 @@ import CitySelect from '../components/CitySelect';
 import { getSavedCity, saveCity } from '../data/cityPref';
 import { stateForCity } from '../data/cities';
 import Icon from '../components/Icons';
+import Seo from '../components/Seo';
 
 const emptyAddress = { name: '', phone: '', line: '', line2: '', city: '', state: '', pincode: '' };
 const ADDRESS_KEY = 'dm_checkout_address';
@@ -115,11 +116,12 @@ export default function Checkout() {
   }
 
   if (!cart.items.length) {
-    return <div className="container page"><div className="empty"><div className="big"><Icon name="cart" size={52} /></div><h2>Nothing to checkout</h2><button className="btn mt" onClick={() => navigate('/shop')}>Shop Now</button></div></div>;
+    return <div className="container page"><Seo title="Checkout" description="Secure checkout at DevaMart." path="/checkout" noindex /><div className="empty"><div className="big"><Icon name="cart" size={52} /></div><h2>Nothing to checkout</h2><button className="btn mt" onClick={() => navigate('/shop')}>Shop Now</button></div></div>;
   }
 
   return (
     <div className="container page" style={{ maxWidth: 980 }}>
+      <Seo title="Checkout" description="Secure checkout at DevaMart — saved addresses, COD and UPI." path="/checkout" noindex />
       <div className="section-title"><h2>Checkout</h2></div>
       <div className="cart-layout">
         <div className="prose" style={{ padding: 22 }}>

@@ -18,6 +18,12 @@ export function AuthProvider({ children }) {
     }
   }, []);
 
+  useEffect(() => {
+    const onExpired = () => setUserState(null);
+    window.addEventListener('dm-auth-expired', onExpired);
+    return () => window.removeEventListener('dm-auth-expired', onExpired);
+  }, []);
+
   async function login(email, password) {
     const d = await api('/api/auth/login', { method: 'POST', body: { email, password }, auth: false });
     setToken(d.token); setUser(d.user); setUserState(d.user);

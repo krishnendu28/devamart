@@ -3,6 +3,7 @@ import { useParams, useNavigate, useSearchParams, Link } from 'react-router-dom'
 import { api, money } from '../api';
 import { toast } from '../components/Toast';
 import Icon from '../components/Icons';
+import Seo from '../components/Seo';
 import Diya from '../components/Diya';
 
 const GATEWAYS = [
@@ -107,6 +108,7 @@ export default function Payment() {
   if (err && !session) {
     return (
       <div className="container page">
+        <Seo title="Secure Payment" description="Secure UPI payment for your DevaMart order." path="/payment" noindex />
         <div className="pay-card center">
           <div className="big" style={{ fontSize: 46, color: 'var(--red)' }}><Icon name="warn" size={42} /></div>
           <h2>Payment unavailable</h2>
@@ -120,6 +122,7 @@ export default function Payment() {
   if (stage === 'success') {
     return (
       <div className="container page">
+        <Seo title="Secure Payment" description="Secure UPI payment for your DevaMart order." path="/payment" noindex />
         <div className="pay-card center">
           <div className="big" style={{ fontSize: 52, color: 'var(--green)' }}><Icon name="check" size={48} /></div>
           <h2>Payment Successful!</h2>
@@ -136,6 +139,7 @@ export default function Payment() {
 
   return (
     <div className="container page">
+      <Seo title="Secure Payment" description="Secure UPI payment for your DevaMart order." path="/payment" noindex />
       <div className="pay-card">
         <div className="center">
           <h2>Secure Payment</h2>

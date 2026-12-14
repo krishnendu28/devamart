@@ -2,12 +2,14 @@ import { Link } from 'react-router-dom';
 import ProductCard from '../components/ProductCard';
 import { useFavorites } from '../context/FavoritesContext';
 import Icon from '../components/Icons';
+import Seo from '../components/Seo';
 
 export default function Favorites() {
   const { favs, clear } = useFavorites();
 
   return (
     <div className="container page">
+      <Seo title="My Favorites" description="Your saved puja kits, idols, rudraksha and crystals at DevaMart." path="/favorites" noindex />
       <div className="section-title">
         <div>
           <span className="eyebrow">Your wishlist</span>

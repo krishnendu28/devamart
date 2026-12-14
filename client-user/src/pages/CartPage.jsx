@@ -7,6 +7,7 @@ import CitySelect from '../components/CitySelect';
 import { getSavedCity, saveCity } from '../data/cityPref';
 import { stateForCity } from '../data/cities';
 import Icon from '../components/Icons';
+import Seo from '../components/Seo';
 
 export default function CartPage() {
   const { cart, busy, update, remove } = useCart();
@@ -32,6 +33,7 @@ export default function CartPage() {
   if (cart.items.length === 0) {
     return (
       <div className="container page">
+        <Seo title="My Cart" description="Review your DevaMart cart and proceed to secure checkout." path="/cart" noindex />
         <div className="empty">
           <div className="big"><Icon name="cart" size={52} /></div>
           <h2>Your cart is empty</h2>
@@ -44,6 +46,7 @@ export default function CartPage() {
 
   return (
     <div className="container page">
+      <Seo title="My Cart" description="Review your DevaMart cart and proceed to secure checkout." path="/cart" noindex />
       <div className="section-title"><h2>My Cart</h2><span className="sub">{cart.count} item{cart.count !== 1 ? 's' : ''}</span></div>
 
       <div className="deliver-bar">
@@ -74,7 +77,7 @@ export default function CartPage() {
                   <b style={{ color: 'var(--red-dark)' }}>{money(it.line_total)}</b>
                 </div>
               </div>
-              <button className="icon-btn" title="Remove" onClick={() => { remove(it.id); toast('Removed from cart'); }}>
+              <button className="icon-btn" title="Remove" onClick={async () => { if (await remove(it.id)) toast('Removed from cart'); }}>
                 <Icon name="trash" size={18} />
               </button>
             </div>

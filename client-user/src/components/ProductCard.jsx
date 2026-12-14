@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { money } from '../api';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
@@ -24,6 +24,7 @@ export default function ProductCard({ product }) {
   const { add, busy } = useCart();
   const { has, toggle } = useFavorites();
   const navigate = useNavigate();
+  const location = useLocation();
 
   const fav = has(product.id);
   const unavailable = product.available === 0;
@@ -48,7 +49,7 @@ export default function ProductCard({ product }) {
     if (unavailable) { toast('This product is currently unavailable'); return; }
     if (comingSoon) { toast('This product is coming soon'); return; }
     if (soldOut) { toast('Out of stock right now'); return; }
-    if (!user) { toast('Please login to add items to cart'); navigate('/login'); return; }
+    if (!user) { toast('Please login to add items to cart'); navigate('/login', { state: { from: `${location.pathname}${location.search}` } }); return; }
     add(product.id, 1).then(ok => { if (ok) toast(`Added to cart · ${product.name}`); });
   }
 

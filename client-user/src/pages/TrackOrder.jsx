@@ -4,6 +4,8 @@ import { api, money } from '../api';
 import { connectSocket } from '../api';
 import { getToken } from '../api';
 import Icon from '../components/Icons';
+import Seo from '../components/Seo';
+import { useAuth } from '../context/AuthContext';
 
 const STEPS = [
   { key: 'placed', label: 'Order Placed', icon: 'doc' },
@@ -15,6 +17,7 @@ const STEPS = [
 ];
 
 export default function TrackOrder() {
+  const { user } = useAuth();
   const [params] = useSearchParams();
   const [orderNo, setOrderNo] = useState(params.get('order') || '');
   const [data, setData] = useState(null);
@@ -65,6 +68,7 @@ export default function TrackOrder() {
 
   return (
     <div className="container page">
+      <Seo title="Track Order" description="Track your DevaMart order live — packed, shipped, on the way and delivered." path="/track" />
       <div className="section-title"><h2>Track Your Order</h2><span className="sub">Live status: Packed → Ready for Dispatch → Shipped → On The Way → Delivered</span></div>
       <div className="track-wrap">
         <div className="prose" style={{ padding: 20 }}>
@@ -86,7 +90,7 @@ export default function TrackOrder() {
                 </div>
                 <div>
                   <div className="small muted">Payment</div>
-                  <b>{data.payment_method === 'cod' ? 'Cash on Delivery' : 'Online UPI'} · {data.payment_status === 'paid' ? 'Paid' : 'Pending'}</b>
+                  <b>{data.payment_method === 'cod' ? 'Cash on Delivery' : 'Online UPI'} · {data.payment_status === 'paid' ? 'Paid' : data.payment_status === 'refund_pending' ? 'Refund pending' : 'Pending'}</b>
                 </div>
                 <div>
                   <div className="small muted">Amount</div>
@@ -113,7 +117,12 @@ export default function TrackOrder() {
               </ul>
               {data.status === 'cancelled' && <div className="alert err">This order was cancelled.</div>}
               <div className="small muted">Last updated: {new Date((data.updated_at || data.placed_at) + 'Z').toLocaleString('en-IN')}</div>
-              <Link to="/shop" className="btn ghost sm mt">Continue shopping</Link>
+              <div className="row mt" style={{ flexWrap: 'wrap' }}>
+                {user && ['placed', 'packed', 'ready'].includes(data.status) && (
+                  <Link to="/orders" className="btn ghost sm">Cancel / manage this order</Link>
+                )}
+                <Link to="/shop" className="btn ghost sm">Continue shopping</Link>
+              </div>
             </>
           )}
         </div>

@@ -5,6 +5,7 @@ import { toast } from '../components/Toast';
 import CitySelect from '../components/CitySelect';
 import { getSavedCity, saveCity } from '../data/cityPref';
 import Icon from '../components/Icons';
+import Seo from '../components/Seo';
 
 export default function Login() {
   const { login, updateProfile } = useAuth();
@@ -37,6 +38,7 @@ export default function Login() {
 
   return (
     <div className="auth-wrap">
+      <Seo title="Login" description="Login to DevaMart to shop authentic puja kits, track orders and reuse your saved delivery addresses." path="/login" noindex />
       <div className="auth-card">
         <div className="logo-big"><img src="/logo.jpeg" alt="DevaMart" /></div>
         <h2>Welcome Back</h2>
@@ -56,7 +58,7 @@ export default function Login() {
           </div>
           <button className="btn block mt" disabled={busy}>{busy ? 'Logging in…' : 'Login'}</button>
         </form>
-        <p className="center muted small mt">New to DevaMart? <Link to="/signup" style={{ color: 'var(--red)' }}>Create an account</Link></p>
+        <p className="center muted small mt">New to DevaMart? <Link to="/signup" state={{ from }} style={{ color: 'var(--red)' }}>Create an account</Link></p>
       </div>
     </div>
   );

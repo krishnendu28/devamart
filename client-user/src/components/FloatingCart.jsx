@@ -1,7 +1,7 @@
 import { Link, useLocation } from 'react-router-dom';
 import { useCart } from '../context/CartContext';
 
-const HIDE_ON = ['/cart', '/checkout', '/payment'];
+const HIDE_ON = ['/cart', '/checkout', '/payment', '/login', '/signup'];
 
 /** Persistent cart button (bottom-left) so the cart is one tap away everywhere. */
 export default function FloatingCart() {

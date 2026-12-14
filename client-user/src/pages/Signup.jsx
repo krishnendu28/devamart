@@ -1,13 +1,16 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { toast } from '../components/Toast';
 import CitySelect from '../components/CitySelect';
 import Icon from '../components/Icons';
+import Seo from '../components/Seo';
 
 export default function Signup() {
   const { signup } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
+  const from = location.state?.from || '/';
   const [form, setForm] = useState({ name: '', email: '', phone: '', city: '', password: '' });
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
@@ -22,13 +25,14 @@ export default function Signup() {
     try {
       const u = await signup({ ...form, name: form.name.trim(), email: form.email.trim().toLowerCase() });
       toast(`Account created! Namaste, ${u.name.split(' ')[0]}`);
-      navigate('/');
+      navigate(from);
     } catch (err) { setErr(err.message); }
     finally { setBusy(false); }
   }
 
   return (
     <div className="auth-wrap">
+      <Seo title="Create Account" description="Create your DevaMart account to shop authentic puja products, save addresses and track orders." path="/signup" noindex />
       <div className="auth-card">
         <div className="logo-big"><img src="/logo.jpeg" alt="DevaMart" /></div>
         <h2>Create Account</h2>
@@ -50,7 +54,7 @@ export default function Signup() {
           <div className="field"><label>Password</label><input type="password" value={form.password} onChange={e => set('password', e.target.value)} placeholder="Min 6 characters" autoComplete="new-password" required /></div>
           <button className="btn block mt" disabled={busy}>{busy ? 'Creating account…' : 'Sign Up'}</button>
         </form>
-        <p className="center muted small mt">Already have an account? <Link to="/login" style={{ color: 'var(--red)' }}>Login</Link></p>
+        <p className="center muted small mt">Already have an account? <Link to="/login" state={{ from }} style={{ color: 'var(--red)' }}>Login</Link></p>
       </div>
     </div>
   );

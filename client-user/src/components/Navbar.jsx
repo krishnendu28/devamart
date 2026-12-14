@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
@@ -28,6 +28,19 @@ export default function Navbar() {
   const { cart } = useCart();
   const { count } = useFavorites();
   const navigate = useNavigate();
+
+  // Close the mobile drawer on Escape and lock background scroll while it is open.
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e) => { if (e.key === 'Escape') setOpen(false); };
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      document.body.style.overflow = prev;
+    };
+  }, [open]);
 
   function submitSearch(e) {
     e.preventDefault();
@@ -141,8 +154,8 @@ export default function Navbar() {
         </div>
       </header>
 
-      <div className={`overlay ${open ? 'show' : ''}`} onClick={() => setOpen(false)} />
-      <aside className={`drawer ${open ? 'show' : ''}`}>
+      <div className={`overlay ${open ? 'show' : ''}`} onClick={() => setOpen(false)} aria-hidden="true" />
+      <aside className={`drawer ${open ? 'show' : ''}`} aria-hidden={!open} aria-label="Main menu">
         <div className="drawer-head">
           <div className="logo"><img src="/logo.jpeg" alt="DevaMart" /></div>
           <h3>{user ? `Namaste, ${user.name.split(' ')[0]}` : 'Welcome to DevaMart'}</h3>

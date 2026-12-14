@@ -208,10 +208,11 @@ header.site {
 .overlay.show { opacity: 1; pointer-events: all; }
 .drawer {
   position: fixed; top: 0; left: 0; bottom: 0; width: 300px; max-width: 86vw; z-index: 70;
-  background: var(--bg); box-shadow: var(--sh-lg); transform: translateX(-102%); transition: .3s cubic-bezier(.4, 0, .2, 1);
+  background: var(--bg); box-shadow: var(--sh-lg); transform: translateX(-102%); transition: transform .3s cubic-bezier(.4, 0, .2, 1), visibility .3s;
+  visibility: hidden;
   display: flex; flex-direction: column;
 }
-.drawer.show { transform: translateX(0); }
+.drawer.show { transform: translateX(0); visibility: visible; }
 .drawer-head {
   padding: 22px 20px; background: linear-gradient(135deg, #2b1c57, #452e86 45%, #6b4bab); color: var(--accent-2);
   border-bottom-right-radius: 24px; position: relative; overflow: hidden;
@@ -618,7 +619,7 @@ main.page-enter { animation: page-soft-in .45s cubic-bezier(.22, .61, .36, 1); }
 
 /* ---------- Chatbot ---------- */
 .chat-fab {
-  position: fixed; right: 22px; bottom: 22px; z-index: 80; width: 62px; height: 62px; border-radius: 50%;
+  position: fixed; right: 22px; bottom: 22px; z-index: 55; width: 62px; height: 62px; border-radius: 50%;
   border: 0; background: linear-gradient(135deg, var(--gold), var(--gold-2)); color: var(--on-gold); font-size: 27px;
   box-shadow: 0 16px 40px rgba(212, 175, 55, .4); display: grid; place-items: center; transition: .16s;
 }
@@ -1174,7 +1175,7 @@ footer.site::after { color: var(--gold); }
 
 /* ---------- Floating cart button (bottom-left) ---------- */
 .cart-fab {
-  position: fixed; left: 20px; bottom: 20px; z-index: 80;
+  position: fixed; left: 20px; bottom: 20px; z-index: 55;
   display: inline-flex; align-items: center; gap: 10px;
   background: #fff; color: var(--ink); text-decoration: none;
   border: 1px solid rgba(201, 162, 39, .5); border-radius: 999px;
@@ -1198,7 +1199,7 @@ footer.site::after { color: var(--gold); }
 
 /* ---------- WhatsApp floating button ---------- */
 .wa-fab {
-  position: fixed; right: 96px; bottom: 22px; z-index: 80;
+  position: fixed; right: 96px; bottom: 22px; z-index: 55;
   display: inline-flex; align-items: center; gap: 8px;
   background: linear-gradient(120deg, #25d366, #128c7e); color: #fff;
   border-radius: 999px; padding: 12px 17px; font-weight: 700; font-size: .82rem;
