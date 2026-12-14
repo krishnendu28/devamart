@@ -122,13 +122,13 @@ function getAnswer(message) {
 }
 
 function defaultSuggestions() {
-  return ['Puja kit prices', 'Track my order', 'Payment options', 'Healing crystals', 'Return policy'];
+  return ['Puja kit prices', 'Payment options', 'Healing crystals', 'Return policy', 'Contact support'];
 }
 
 function welcome() {
   return {
     intent: 'welcome',
-    answer: 'Namaste, I am Devam, your DevaMart assistant. Ask me anything about our puja kits, idols, rudraksha, crystals, delivery, payment or order tracking.',
+    answer: 'Namaste, I am Devam, your DevaMart assistant. Ask me anything about our puja kits, idols, rudraksha, crystals, delivery or payment.',
     suggestions: defaultSuggestions(),
   };
 }

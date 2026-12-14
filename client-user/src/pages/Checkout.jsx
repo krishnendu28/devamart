@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+﻿import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api, money } from '../api';
 import { useCart } from '../context/CartContext';
@@ -9,6 +9,7 @@ import { getSavedCity, saveCity } from '../data/cityPref';
 import { stateForCity } from '../data/cities';
 import Icon from '../components/Icons';
 import Seo from '../components/Seo';
+import { shippingFor } from '../config';
 
 const emptyAddress = { name: '', phone: '', line: '', line2: '', city: '', state: '', pincode: '' };
 const ADDRESS_KEY = 'dm_checkout_address';
@@ -18,11 +19,12 @@ function savedAddress() {
 }
 
 const PAY_OPTIONS = [
-  { key: 'cod', label: 'Cash on Delivery', sub: 'Pay when it arrives', ic: 'banknote', method: 'cod' },
-  { key: 'gpay', label: 'Google Pay', sub: 'UPI · GPay', ic: 'phone', method: 'online', badge: 'GPay' },
-  { key: 'phonepe', label: 'PhonePe', sub: 'UPI · PhonePe', ic: 'phone', method: 'online', badge: 'Pe' },
-  { key: 'upi', label: 'Other UPI App', sub: 'Paytm · BHIM · any UPI', ic: 'send', method: 'online', badge: 'UPI' },
+  { key: 'gpay', label: 'Google Pay', sub: 'UPI via GPay', ic: 'phone', method: 'online', badge: 'GPay' },
+  { key: 'phonepe', label: 'PhonePe', sub: 'UPI via PhonePe', ic: 'phone', method: 'online', badge: 'Pe' },
+  { key: 'upi', label: 'Other UPI App', sub: 'Paytm / BHIM / any UPI', ic: 'send', method: 'online', badge: 'UPI' },
 ];
+
+
 
 export default function Checkout() {
   const { cart, clear } = useCart();
@@ -39,7 +41,7 @@ export default function Checkout() {
     state: memory?.state || stateForCity(memory?.city || user?.city || getSavedCity() || '') || '',
     pincode: memory?.pincode || '',
   });
-  const [pay, setPay] = useState('cod');
+  const [pay, setPay] = useState('upi');
   const [note, setNote] = useState('');
   const [placing, setPlacing] = useState(false);
   const [err, setErr] = useState('');
@@ -47,8 +49,8 @@ export default function Checkout() {
   const [saveForLater, setSaveForLater] = useState(true);
   const [selectedId, setSelectedId] = useState(null);
 
-  const paymentMethod = PAY_OPTIONS.find(p => p.key === pay)?.method || 'cod';
-  const shipping = cart.total >= 499 ? 0 : 49;
+  const paymentMethod = PAY_OPTIONS.find(p => p.key === pay)?.method || 'online';
+  const shipping = shippingFor(cart.total);
   const grand = cart.total + shipping;
 
   useEffect(() => {
@@ -106,7 +108,7 @@ export default function Checkout() {
         body: {
           address,
           paymentMethod,
-          upiApp: pay === 'cod' ? undefined : pay,
+          upiApp: pay,
           note,
           // The browser cart is authoritative; the API re-prices and re-checks
           // stock for every line, so a tampered price or qty is rejected.
@@ -115,11 +117,7 @@ export default function Checkout() {
       });
       await clear();
       toast(`Order ${d.order.order_no} placed!`);
-      if (paymentMethod === 'online') {
-        navigate(`/payment/${d.order.id}?app=${encodeURIComponent(pay)}`);
-      } else {
-        navigate(`/track?order=${d.order.order_no}&new=1`);
-      }
+      navigate(`/payment/${d.order.id}?app=${encodeURIComponent(pay)}`);
     } catch (e) {
       setErr(e.message);
     } finally {
@@ -133,7 +131,7 @@ export default function Checkout() {
 
   return (
     <div className="container page" style={{ maxWidth: 980 }}>
-      <Seo title="Checkout" description="Secure checkout at DevaMart — saved addresses, COD and UPI." path="/checkout" noindex />
+      <Seo title="Checkout" description="Secure checkout at DevaMart â€” saved addresses and online UPI payment." path="/checkout" noindex />
       <div className="section-title"><h1>Checkout</h1></div>
       <div className="cart-layout">
         <div className="prose" style={{ padding: 22 }}>
@@ -144,12 +142,12 @@ export default function Checkout() {
                 {saved.map(a => (
                   <div key={a.id} className={`saved-card ${selectedId === a.id ? 'on' : ''}`}>
                     <button type="button" className="saved-pick" onClick={() => useSaved(a)}>
-                      <b>{a.label || 'Home'} · {a.name}</b>
+                      <b>{a.label || 'Home'} Â· {a.name}</b>
                       <span>{a.line}{a.line2 ? `, ${a.line2}` : ''}</span>
-                      <span>{a.city}, {a.state} — {a.pincode}</span>
+                      <span>{a.city}, {a.state} â€” {a.pincode}</span>
                       <span className="small muted">{a.phone}</span>
                     </button>
-                    <button type="button" className="saved-del" title="Delete address" onClick={() => removeSaved(a)}>✕</button>
+                    <button type="button" className="saved-del" title="Delete address" onClick={() => removeSaved(a)}>âœ•</button>
                   </div>
                 ))}
               </div>
@@ -162,7 +160,7 @@ export default function Checkout() {
             <div className="field"><label>Mobile Number</label><input value={address.phone} onChange={e => set('phone', e.target.value)} placeholder="10-digit mobile" inputMode="numeric" maxLength={10} autoComplete="tel" /></div>
           </div>
           <div className="field"><label>Address line 1 <span className="small muted">(house / flat, street, area)</span></label><input value={address.line} onChange={e => set('line', e.target.value)} placeholder="Flat 12, Temple Street, Near Shani Mandir" autoComplete="address-line1" /></div>
-          <div className="field"><label>Address line 2 <span className="small muted">(optional — landmark, apartment, floor)</span></label><input value={address.line2} onChange={e => set('line2', e.target.value)} placeholder="Near Ganesh Temple, 2nd floor" autoComplete="address-line2" /></div>
+          <div className="field"><label>Address line 2 <span className="small muted">(optional â€” landmark, apartment, floor)</span></label><input value={address.line2} onChange={e => set('line2', e.target.value)} placeholder="Near Ganesh Temple, 2nd floor" autoComplete="address-line2" /></div>
           <div className="field-row">
             <div className="field">
               <label>City</label>
@@ -187,9 +185,7 @@ export default function Checkout() {
             ))}
           </div>
           <div className="alert info small" style={{ fontSize: '.82rem' }}>
-            {paymentMethod === 'online'
-              ? <>You will be taken to a secure UPI payment screen after placing the order. <b>{PAY_OPTIONS.find(p => p.key === pay)?.label}</b> is selected.</>
-              : 'Please keep the exact amount ready; change may not always be available.'}
+            <>You will be taken to a secure UPI payment screen after placing the order. <b>{PAY_OPTIONS.find(p => p.key === pay)?.label}</b> is selected.</>
           </div>
 
           <h3><Icon name="chat" size={18} /> Message for your order <span className="small muted">(optional)</span></h3>
@@ -199,9 +195,9 @@ export default function Checkout() {
               onChange={e => setNote(e.target.value)}
               rows={3}
               maxLength={500}
-              placeholder="Delivery instructions, preferred delivery time, gift note or anything the store should know…"
+              placeholder="Delivery instructions, preferred delivery time, gift note or anything the store should knowâ€¦"
             />
-            <div className="small muted" style={{ marginTop: 4, fontSize: '.76rem' }}>{note.length}/500 — our team reads every message before dispatching.</div>
+            <div className="small muted" style={{ marginTop: 4, fontSize: '.76rem' }}>{note.length}/500 â€” our team reads every message before dispatching.</div>
           </div>
         </div>
 
@@ -209,16 +205,16 @@ export default function Checkout() {
           <h3 style={{ color: 'var(--red-dark)', marginBottom: 6 }}>Your Order</h3>
           {cart.items.map(it => (
             <div className="row sub" key={it.id} style={{ justifyContent: 'space-between', fontSize: '.85rem' }}>
-              <span>{it.qty} × {it.name.slice(0, 26)}{it.name.length > 26 ? '…' : ''}</span>
+              <span>{it.qty} Ã— {it.name.slice(0, 26)}{it.name.length > 26 ? 'â€¦' : ''}</span>
               <span>{money(it.line_total)}</span>
             </div>
           ))}
           <div className="row sub"><span>Subtotal</span><span>{money(cart.total)}</span></div>
-          <div className="row sub"><span>Shipping</span><span>{shipping === 0 ? 'FREE' : money(shipping)}</span></div>
+          <div className="row sub"><span>Delivery Fee</span><span>{shipping > 0 ? money(shipping) : 'Included'}</span></div>
           <div className="row total"><span>Total to Pay</span><span>{money(grand)}</span></div>
           {err && <div className="alert err">{err}</div>}
           <button className="btn block mt" disabled={placing} onClick={placeOrder}>
-            {placing ? <><span className="spinner" /> Placing order…</> : `Place Order · ${money(grand)}`}
+            {placing ? <><span className="spinner" /> Placing orderâ€¦</> : `Place Order Â· ${money(grand)}`}
           </button>
           <div className="small muted center mt" style={{ fontSize: '.78rem' }}><Icon name="lock" size={13} /> Your payment details are secured. Address is used only for delivery.</div>
         </aside>

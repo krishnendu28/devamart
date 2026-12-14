@@ -110,7 +110,6 @@ app.get('/', (req, res) => {
       auth: '/api/auth/login',
       cart: '/api/cart',
       orders: '/api/orders',
-      tracking: '/api/orders/track/:orderNo',
       admin: '/api/admin',
     },
   });

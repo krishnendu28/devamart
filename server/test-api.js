@@ -1,4 +1,4 @@
-/*
+﻿/*
  * DevaMart end-to-end API smoke test.
  * Boots the server on a test port, exercises every endpoint (REST + Socket.io),
  * then shuts down.  Run:  node test-api.js
@@ -213,21 +213,21 @@ async function main() {
   sock.on('product:changed', p => { gotProductChange = p; });
   await wait(400);
 
-  section('Orders (COD)');
+  section('Orders (online-only policy)');
   const address = { name: 'Test Bhakt', phone: '9876543210', line: '12 Temple Street, Near Mandir, Bengaluru', line2: '2nd floor, Ganesh Apartments', city: 'Bengaluru', state: 'Karnataka', pincode: '560001' };
-  const codOrder = await req('POST', '/api/orders', { token: userToken, body: { address, paymentMethod: 'cod', note: 'Please deliver after 6 PM' } });
-  ok('POST /api/orders COD', codOrder.status === 201 && codOrder.data.order.order_no.startsWith('DM'), codOrder.data);
+  const codOrder = await req('POST', '/api/orders', { token: userToken, body: { address, paymentMethod: 'online', note: 'Please deliver after 6 PM' } });
+  ok('POST /api/orders online', codOrder.status === 201 && codOrder.data.order.order_no.startsWith('DM'), codOrder.data);
   const codId = codOrder.data.order.id;
   ok('order keeps address line 2', codOrder.data.order.address.line2 === '2nd floor, Ganesh Apartments', codOrder.data.order.address);
-  ok('COD order payment_status pending', codOrder.data.order.payment_status === 'pending');
+  ok('online order payment_status pending', codOrder.data.order.payment_status === 'pending');
   ok('customer note saved on order', codOrder.data.order.note === 'Please deliver after 6 PM', codOrder.data.order);
   ok('order created with ready-for-dispatch status flow', codOrder.data.order.status === 'placed');
-  ok('free shipping above 499', codOrder.data.order.shipping === 0 || codOrder.data.order.subtotal < 499);
+  ok('transparent delivery fee (no free threshold)', codOrder.data.order.shipping === 49);
 
-  const emptyCartOrder = await req('POST', '/api/orders', { token: userToken, body: { address, paymentMethod: 'cod' } });
+  const emptyCartOrder = await req('POST', '/api/orders', { token: userToken, body: { address, paymentMethod: 'online' } });
   ok('order with empty cart -> 400', emptyCartOrder.status === 400);
 
-  const badAddr = await req('POST', '/api/orders', { token: userToken, body: { address: { name: 'x' }, paymentMethod: 'cod' } });
+  const badAddr = await req('POST', '/api/orders', { token: userToken, body: { address: { name: 'x' }, paymentMethod: 'online' } });
   ok('incomplete address -> 400', badAddr.status === 400);
 
   section('Orders (browser cart lines)');
@@ -235,14 +235,14 @@ async function main() {
   const directStockBefore = (await req('GET', `/api/products/${directProd.id}`)).data.stock;
   const direct = await req('POST', '/api/orders', {
     token: userToken,
-    body: { address, paymentMethod: 'cod', items: [{ productId: directProd.id, qty: 2, price: 1 }] },
+    body: { address, paymentMethod: 'online', items: [{ productId: directProd.id, qty: 2, price: 1 }] },
   });
   ok('order accepts submitted cart lines', direct.status === 201 && direct.data.order.items.length === 1, direct.data);
   ok('client-supplied price is ignored', direct.data.order.items[0].price === directProd.price && direct.data.order.subtotal === +(directProd.price * 2).toFixed(2), direct.data.order);
   ok('submitted cart lines decrement stock', (await req('GET', `/api/products/${directProd.id}`)).data.stock === directStockBefore - 2);
   const ghostItem = await req('POST', '/api/orders', {
     token: userToken,
-    body: { address, paymentMethod: 'cod', items: [{ productId: 999999, qty: 1 }] },
+    body: { address, paymentMethod: 'online', items: [{ productId: 999999, qty: 1 }] },
   });
   ok('unknown submitted product -> 400', ghostItem.status === 400, ghostItem.data);
 
@@ -255,11 +255,6 @@ async function main() {
   const otherUserOrder = await req('GET', `/api/orders/${codId}`, { token: adminToken });
   ok('user cannot fetch order with non-user token -> 403', otherUserOrder.status === 403);
 
-  const track = await req('GET', `/api/orders/track/${codOrder.data.order.order_no}`);
-  ok('public track endpoint', track.status === 200 && track.data.progress.length === 6 && track.data.progress[0].reached === true, track.data);
-  ok('track exposes Ready for Dispatch step', track.data.progress.some(s => s.status === 'ready' && s.label === 'Ready for Dispatch'), track.data.progress);
-  const trackBad = await req('GET', '/api/orders/track/DMNOPEQ');
-  ok('unknown order number 404', trackBad.status === 404);
 
   await wait(400);
   ok('socket order:new fired to admin', newOrderEvents.some(o => o && o.order_no === codOrder.data.order.order_no), newOrderEvents);
@@ -274,9 +269,8 @@ async function main() {
   const init = await req('POST', '/api/payment/init', { token: userToken, body: { orderId: onlineId } });
   ok('POST /api/payment/init', init.status === 200 && init.data.status === 'initiated' && init.data.available_gateways.length === 4, init.data);
 
-  const badInit = await req('POST', '/api/payment/init', { token: userToken, body: { orderId: codId } });
-  ok('payment init on COD order -> 400', badInit.status === 400);
-
+  const badInit = await req('POST', '/api/payment/init', { token: userToken, body: { orderId: 999999 } });
+  ok('payment init on unknown order -> 404', badInit.status === 404);
   const complete = await req('POST', `/api/payment/${onlineId}/complete`, { token: userToken, body: { gateway: 'gpay' } });
   ok('POST /api/payment/:id/complete', complete.status === 200 && complete.data.status === 'paid' && complete.data.tx_ref, complete.data);
 
@@ -295,8 +289,6 @@ async function main() {
     ok(`admin set status "${st}"`, r.status === 200 && r.data.order.status === st, r.data);
     if (st === 'ready') {
       ok('admin can mark Ready for Dispatch', r.data.order.status_label === 'Ready for Dispatch', r.data.order);
-      const readyTrack = await req('GET', `/api/orders/track/${codOrder.data.order.order_no}`);
-      ok('user sees Ready for Dispatch while tracking', readyTrack.data.status === 'ready' && readyTrack.data.status_label === 'Ready for Dispatch', readyTrack.data);
       const liveOrders = await req('GET', '/api/admin/orders?status=ready', { token: adminToken });
       ok('admin history filter finds ready orders', liveOrders.status === 200 && liveOrders.data.length === 1, liveOrders.data);
     }
@@ -304,11 +296,9 @@ async function main() {
   const badStatus = await req('PATCH', `/api/admin/orders/${codId}/status`, { token: adminToken, body: { status: 'teleported' } });
   ok('invalid status rejected', badStatus.status === 400);
 
-  const trackDone = await req('GET', `/api/orders/track/${codOrder.data.order.order_no}`);
-  ok('track shows delivered (all steps reached)', trackDone.data.status === 'delivered' && trackDone.data.progress.every(s => s.reached));
 
   const codPaid = await req('PATCH', `/api/admin/orders/${codId}/payment`, { token: adminToken, body: { paymentStatus: 'paid' } });
-  ok('admin marks COD collected', codPaid.status === 200 && codPaid.data.order.payment_status === 'paid');
+  ok('admin payment patch rejects online order', codPaid.status === 400);
 
   const onlineCodPatch = await req('PATCH', `/api/admin/orders/${onlineId}/payment`, { token: adminToken, body: { paymentStatus: 'pending' } });
   ok('cannot manually change online payment -> 400', onlineCodPatch.status === 400);
@@ -418,7 +408,7 @@ async function main() {
   ok('launched product returns to the public list', csListLive.data.some(p => p.id === csId));
   await req('DELETE', `/api/admin/products/${csId}`, { token: adminToken });
 
-  const newCat = await req('POST', '/api/admin/categories', { token: adminToken, body: { name: 'Test Category', icon: '🌸' } });
+  const newCat = await req('POST', '/api/admin/categories', { token: adminToken, body: { name: 'Test Category', icon: 'ðŸŒ¸' } });
   ok('POST /api/admin/categories', newCat.status === 201 && newCat.data.category.id);
   const patchedCat = await req('PATCH', `/api/admin/categories/${newCat.data.category.id}`, { token: adminToken, body: { name: 'Test Category Renamed' } });
   ok('PATCH /api/admin/categories/:id', patchedCat.status === 200);
@@ -434,8 +424,6 @@ async function main() {
   ok('GET /api/chat/welcome', welcome.status === 200 && !!welcome.data.answer);
   const chat1 = await req('POST', '/api/chat', { body: { message: 'What is in the Lakshmi puja kit?' } });
   ok('chat answers puja-kit intent', chat1.status === 200 && chat1.data.intent === 'puja_kit' && chat1.data.reply.includes('899'), chat1.data);
-  const chat2 = await req('POST', '/api/chat', { body: { message: 'how can I track my order' } });
-  ok('chat answers tracking intent', chat2.status === 200 && chat2.data.intent === 'track');
   const chat3 = await req('POST', '/api/chat', { body: { message: 'do you offer cash on delivery' } });
   ok('chat answers payment/COD intent', chat3.status === 200 && chat3.data.intent === 'payment');
   const chat4 = await req('POST', '/api/chat', { body: { message: 'xyzzy nonsense question' } });
@@ -507,7 +495,7 @@ async function main() {
   const stockBefore = (await req('GET', `/api/products/${stockProductId}`)).data.stock;
   const addForCancel = await req('POST', '/api/cart', { token: userToken, body: { productId: stockProductId, qty: 2 } });
   ok('cart accepts a valid quantity', addForCancel.status === 200, addForCancel.data);
-  const cancelOrderRes = await req('POST', '/api/orders', { token: userToken, body: { address, paymentMethod: 'cod' } });
+  const cancelOrderRes = await req('POST', '/api/orders', { token: userToken, body: { address, paymentMethod: 'online' } });
   ok('order for cancellation created', cancelOrderRes.status === 201, cancelOrderRes.data);
   const cancelId = cancelOrderRes.data.order.id;
   ok('stock decremented when order placed', (await req('GET', `/api/products/${stockProductId}`)).data.stock === stockBefore - 2);

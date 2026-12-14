@@ -1,4 +1,4 @@
-import { useState } from 'react';
+﻿import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useCart } from '../context/CartContext';
 import { money, placeholderUrl } from '../api';
@@ -8,12 +8,13 @@ import { getSavedCity, saveCity } from '../data/cityPref';
 import { stateForCity } from '../data/cities';
 import Icon from '../components/Icons';
 import Seo from '../components/Seo';
+import { shippingFor } from '../config';
 
 export default function CartPage() {
   const { cart, busy, update, remove } = useCart();
   const navigate = useNavigate();
   const [city, setCity] = useState(getSavedCity());
-  const shipping = cart.total >= 499 || cart.total === 0 ? 0 : 49;
+  const shipping = shippingFor(cart.total);
   const grand = cart.total + shipping;
 
   function chooseCity(next, state) {
@@ -70,7 +71,7 @@ export default function CartPage() {
                 <span className="small muted">{money(it.price)} each</span>
                 <div className="row mt" style={{ marginTop: 8 }}>
                   <div className="qty">
-                    <button onClick={() => handleUpdate(it.id, it.qty - 1)}>−</button>
+                    <button onClick={() => handleUpdate(it.id, it.qty - 1)}>âˆ’</button>
                     <span>{it.qty}</span>
                     <button onClick={() => handleUpdate(it.id, it.qty + 1)}>+</button>
                   </div>
@@ -87,13 +88,13 @@ export default function CartPage() {
         <aside className="summary">
           <h3 style={{ color: 'var(--red-dark)', marginBottom: 6 }}>Order Summary</h3>
           <div className="row sub"><span>Subtotal</span><span>{money(cart.total)}</span></div>
-          <div className="row sub"><span>Shipping</span><span>{shipping === 0 ? 'FREE' : money(shipping)}</span></div>
+          <div className="row sub"><span>Delivery Fee</span><span>{shipping > 0 ? money(shipping) : 'Included'}</span></div>
           {city && <div className="row sub"><span>Deliver to</span><span>{city}</span></div>}
           <div className="row total"><span>Total</span><span>{money(grand)}</span></div>
-          {shipping > 0 && <div className="alert info" style={{ fontSize: '.8rem', padding: '8px 10px' }}>Add {money(499 - cart.total)} more for FREE delivery</div>}
-          <button className="btn block mt" disabled={busy} onClick={() => navigate('/checkout')}>Proceed to Checkout →</button>
+          <div className="small muted" style={{ fontSize: '.76rem', marginTop: 8 }}>Delivery fee is shown upfront and confirmed at checkout.</div>
+          <button className="btn block mt" disabled={busy} onClick={() => navigate('/checkout')}>Proceed to Checkout â†’</button>
           <Link to="/shop" className="btn ghost block mt" style={{ textAlign: 'center' }}>Continue Shopping</Link>
-          <div className="small muted center mt" style={{ fontSize: '.78rem' }}><Icon name="card" size={14} /> COD · Google Pay · PhonePe · Paytm</div>
+          <div className="small muted center mt" style={{ fontSize: '.78rem' }}><Icon name="card" size={14} /> Google Pay / PhonePe / Paytm / UPI</div>
         </aside>
       </div>
     </div>

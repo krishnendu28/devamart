@@ -5,6 +5,7 @@ const { productToView, resolveImage } = require('../images');
 const { cleanText, normalizePhone } = require('../security');
 const { refreshDailyTotals } = require('../daily');
 const { rateLimit } = require('../security');
+const { flags, shippingFor } = require('../config');
 
 const router = express.Router();
 
@@ -54,6 +55,10 @@ function emit(io, event, payload) {
 // POST /api/orders  -> create order from user's cart
 router.post('/', requireAuth('user'), orderLimiter, (req, res) => {
   const { address, paymentMethod, note, upiApp } = req.body || {};
+  // D8: COD is not supported. Server enforces even if a stale client sends it.
+  if (String(paymentMethod || '').toLowerCase() === 'cod') {
+    return res.status(400).json({ error: 'Cash on Delivery is not available. Please pay securely online via UPI.' });
+  }
   const raw = address || {};
   const cleanAddress = {
     name: cleanText(raw.name, 80),
@@ -67,8 +72,8 @@ router.post('/', requireAuth('user'), orderLimiter, (req, res) => {
   if (!cleanAddress.name || !cleanAddress.phone || !cleanAddress.line || !cleanAddress.city || !cleanAddress.state || !/^\d{6}$/.test(cleanAddress.pincode)) {
     return res.status(400).json({ error: 'Complete delivery address is required' });
   }
-  if (!['cod', 'online'].includes(paymentMethod)) {
-    return res.status(400).json({ error: 'Choose Cash on Delivery or Online payment' });
+  if (paymentMethod !== 'online') {
+    return res.status(400).json({ error: 'Please choose a supported online payment method (UPI).' });
   }
   const cleanNote = String(note || '').trim().slice(0, 500);
   const cleanUpi = ['gpay', 'phonepe', 'paytm', 'upi'].includes(upiApp) ? upiApp : 'upi';
@@ -121,7 +126,7 @@ router.post('/', requireAuth('user'), orderLimiter, (req, res) => {
     image: resolveImage(r), category: r.category_name,
   }));
   const subtotal = +items.reduce((s, i) => s + i.price * i.qty, 0).toFixed(2);
-  const shipping = subtotal >= 499 ? 0 : 49;
+  const shipping = +shippingFor(subtotal).toFixed(2);
   const total = +(subtotal + shipping).toFixed(2);
 
   // Validate stock before writing anything, so the customer gets a clear message.
@@ -238,8 +243,9 @@ router.post('/:id/cancel', requireAuth('user'), (req, res) => {
   });
 });
 
-// GET /api/track/:orderNo - public order tracking
+// GET /api/track/:orderNo - public order tracking (disabled by feature flag)
 router.get('/track/:orderNo', (req, res) => {
+  if (!flags.orderTracking) return res.status(404).json({ error: 'Order tracking is currently unavailable.' });
   const o = db.prepare('SELECT * FROM orders WHERE order_no=?').get(req.params.orderNo);
   if (!o) return res.status(404).json({ error: 'Order not found. Check the order number and try again.' });
 
