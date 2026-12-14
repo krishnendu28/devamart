@@ -45,21 +45,24 @@ app.use(async (req, res, next) => {
   next();
 });
 
-// Mutations are read-modify-write against the shared snapshot: refresh first so
-// we never write on top of a stale copy, then upload before the response so the
-// next request (possibly on another instance) sees the result.
+// Mutations are read-modify-write against the shared snapshot chain: take the
+// cross-instance lease, adopt the newest revision, apply the change, publish a
+// new immutable revision and only then answer. This makes an admin toggle or a
+// stock check visible to the very next request, whichever instance serves it.
 app.use(async (req, res, next) => {
   const mutating = persist.ENABLED && req.path.startsWith('/api') && !['GET', 'HEAD', 'OPTIONS'].includes(req.method);
   if (!mutating) return next();
 
+  const locked = await persist.acquireLock();
   try { await persist.ensureFresh(true); } catch (e) { /* keep serving */ }
 
   let saved = false;
   const save = () => {
     if (saved) return Promise.resolve();
     saved = true;
-    const timeout = new Promise((resolve) => setTimeout(resolve, 4000));
-    return Promise.race([persist.pushNow(), timeout]);
+    const timeout = new Promise((resolve) => setTimeout(resolve, 5000));
+    return Promise.race([persist.pushNow(), timeout])
+      .finally(() => { if (locked) persist.releaseLock(); });
   };
   const json = res.json.bind(res);
   const send = res.send.bind(res);
