@@ -28,11 +28,16 @@ router.post('/', (req, res) => {
   if (!product) return res.status(404).json({ error: 'Product not found' });
   if (Number(product.coming_soon) === 1) return res.status(400).json({ error: 'This product is coming soon and cannot be ordered yet' });
   if (Number(product.available) === 0) return res.status(400).json({ error: 'This product is currently unavailable' });
+  if (Number(product.stock) <= 0) return res.status(400).json({ error: 'This product is out of stock' });
   const add = Math.max(1, parseInt(qty, 10) || 1);
 
   const existing = db.prepare('SELECT * FROM cart_items WHERE user_id=? AND product_id=?').get(req.user.id, productId);
+  const nextQty = (existing ? existing.qty : 0) + add;
+  if (nextQty > Number(product.stock)) {
+    return res.status(400).json({ error: `Only ${product.stock} left in stock` });
+  }
   if (existing) {
-    db.prepare('UPDATE cart_items SET qty = ? WHERE id=?').run(existing.qty + add, existing.id);
+    db.prepare('UPDATE cart_items SET qty = ? WHERE id=?').run(nextQty, existing.id);
   } else {
     db.prepare('INSERT INTO cart_items (user_id, product_id, qty) VALUES (?,?,?)').run(req.user.id, productId, add);
   }
@@ -47,7 +52,12 @@ router.post('/', (req, res) => {
 router.patch('/:itemId', (req, res) => {
   const item = db.prepare('SELECT * FROM cart_items WHERE id=? AND user_id=?').get(req.params.itemId, req.user.id);
   if (!item) return res.status(404).json({ error: 'Cart item not found' });
+  const product = db.prepare('SELECT stock, available, coming_soon, active FROM products WHERE id=?').get(item.product_id);
+  if (!product || !product.active || Number(product.available) === 0 || Number(product.coming_soon) === 1) {
+    return res.status(400).json({ error: 'This product is no longer available' });
+  }
   const qty = Math.max(1, parseInt((req.body || {}).qty, 10) || 1);
+  if (qty > Number(product.stock)) return res.status(400).json({ error: `Only ${product.stock} left in stock` });
   db.prepare('UPDATE cart_items SET qty=? WHERE id=?').run(qty, item.id);
   res.json({ ok: true });
 });

@@ -4,8 +4,16 @@ const { requireAuth } = require('../middleware');
 const { productToView, resolveImage } = require('../images');
 const { cleanText, normalizePhone } = require('../security');
 const { refreshDailyTotals } = require('../daily');
+const { rateLimit } = require('../security');
 
 const router = express.Router();
+
+// Order creation is expensive and a favourite target for fake-COD abuse.
+const orderLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  max: 40,
+  message: 'Too many orders from this connection. Please try again later or contact us on WhatsApp.',
+});
 
 const STATUS_FLOW = ['placed', 'packed', 'ready', 'shipped', 'on_the_way', 'delivered'];
 const STATUS_LABEL = {
@@ -44,7 +52,7 @@ function emit(io, event, payload) {
 }
 
 // POST /api/orders  -> create order from user's cart
-router.post('/', requireAuth('user'), (req, res) => {
+router.post('/', requireAuth('user'), orderLimiter, (req, res) => {
   const { address, paymentMethod, note, upiApp } = req.body || {};
   const raw = address || {};
   const cleanAddress = {
@@ -88,6 +96,15 @@ router.post('/', requireAuth('user'), (req, res) => {
   const shipping = subtotal >= 499 ? 0 : 49;
   const total = +(subtotal + shipping).toFixed(2);
 
+  // Validate stock before writing anything, so the customer gets a clear message.
+  const short = cartRows.filter(r => Number(r.stock) < Number(r.qty));
+  if (short.length) {
+    return res.status(409).json({
+      error: `Only ${short[0].stock} left of ${short[0].name}. Please update your cart quantity.`,
+      out_of_stock: short.map(r => ({ id: r.id, name: r.name, available: r.stock })),
+    });
+  }
+
   const orderNo = makeOrderNo();
   const insert = db.transaction(() => {
     const info = db.prepare(`
@@ -96,8 +113,17 @@ router.post('/', requireAuth('user'), (req, res) => {
     `).run(orderNo, req.user.id, JSON.stringify(items), subtotal, shipping, total,
       JSON.stringify(cleanAddress), paymentMethod, 'pending', cleanNote);
 
-    const dec = db.prepare('UPDATE products SET stock = MAX(0, stock - ?) WHERE id=?');
-    for (const r of cartRows) dec.run(r.qty, r.id);
+    // Conditional decrement makes the last-stock race safe: if another order
+    // took the stock first this returns 0 changes and the whole transaction rolls back.
+    const dec = db.prepare('UPDATE products SET stock = stock - ? WHERE id=? AND stock >= ?');
+    for (const r of cartRows) {
+      const changed = dec.run(r.qty, r.id, r.qty).changes;
+      if (!changed) {
+        const e = new Error('OUT_OF_STOCK');
+        e.productName = r.name;
+        throw e;
+      }
+    }
     db.prepare('DELETE FROM cart_items WHERE user_id=?').run(req.user.id);
 
     if (paymentMethod === 'online') {
@@ -107,7 +133,15 @@ router.post('/', requireAuth('user'), (req, res) => {
     return info.lastInsertRowid;
   });
 
-  const orderId = insert();
+  let orderId;
+  try {
+    orderId = insert();
+  } catch (e) {
+    if (e.message === 'OUT_OF_STOCK') {
+      return res.status(409).json({ error: `${e.productName} just went out of stock. Please update your cart.` });
+    }
+    throw e;
+  }
   try { refreshDailyTotals(); } catch (e) { /* daily lock is best-effort */ }
   const order = orderView(db.prepare('SELECT * FROM orders WHERE id=?').get(orderId));
 
@@ -128,6 +162,52 @@ router.get('/:id', requireAuth('user'), (req, res) => {
   const o = db.prepare('SELECT * FROM orders WHERE id=? AND user_id=?').get(req.params.id, req.user.id);
   if (!o) return res.status(404).json({ error: 'Order not found' });
   res.json(orderView(o));
+});
+
+// PUT STOCK BACK when an order is cancelled (shared by user + admin cancel flows).
+function restockOrder(order) {
+  let items = [];
+  try { items = JSON.parse(order.items || '[]'); } catch (e) { return; }
+  const inc = db.prepare('UPDATE products SET stock = stock + ? WHERE id=?');
+  for (const it of items) {
+    const id = Number(it.product_id);
+    const qty = Number(it.qty);
+    if (id > 0 && qty > 0) inc.run(qty, id);
+  }
+}
+
+// POST /api/orders/:id/cancel - customer self-service cancellation before dispatch
+router.post('/:id/cancel', requireAuth('user'), (req, res) => {
+  const order = db.prepare('SELECT * FROM orders WHERE id=? AND user_id=?').get(req.params.id, req.user.id);
+  if (!order) return res.status(404).json({ error: 'Order not found' });
+  if (order.status === 'cancelled') return res.status(400).json({ error: 'This order is already cancelled' });
+  if (['shipped', 'on_the_way', 'delivered'].includes(order.status)) {
+    return res.status(400).json({ error: 'This order has already shipped. Please contact us on WhatsApp for help.' });
+  }
+
+  const wasPaid = order.payment_status === 'paid';
+  const cancel = db.transaction(() => {
+    db.prepare(`UPDATE orders SET status='cancelled', updated_at=datetime('now') WHERE id=?`).run(order.id);
+    if (wasPaid) {
+      db.prepare(`UPDATE orders SET payment_status='refund_pending' WHERE id=?`).run(order.id);
+      db.prepare(`UPDATE payments SET status='refund_pending' WHERE order_id=? AND status='paid'`).run(order.id);
+    }
+    restockOrder(order);
+  });
+  cancel();
+  try { refreshDailyTotals(); } catch (e) { /* best-effort */ }
+
+  const updated = orderView(db.prepare('SELECT * FROM orders WHERE id=?').get(order.id));
+  const io = req.app.get('io');
+  emit(io, 'order:updated', updated);
+  res.json({
+    ok: true,
+    order: updated,
+    refund_pending: wasPaid,
+    message: wasPaid
+      ? 'Order cancelled. Your refund will be processed within 5–7 business days.'
+      : 'Order cancelled successfully.',
+  });
 });
 
 // GET /api/track/:orderNo - public order tracking
@@ -159,3 +239,4 @@ module.exports = router;
 module.exports.STATUS_FLOW = STATUS_FLOW;
 module.exports.STATUS_LABEL = STATUS_LABEL;
 module.exports.orderView = orderView;
+module.exports.restockOrder = restockOrder;

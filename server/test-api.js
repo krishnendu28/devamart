@@ -63,6 +63,11 @@ async function main() {
   section('Health & catalogue');
   const health = await req('GET', '/api/health');
   ok('GET /api/health', health.status === 200 && health.data.ok === true, health.data);
+  ok('health reports version, db and uptime', !!health.data.version && health.data.db === 'ok' && typeof health.data.uptime_seconds === 'number', health.data);
+  const apiRoot = await req('GET', '/');
+  ok('GET / returns API metadata', apiRoot.status === 200 && apiRoot.data.name === 'DevaMart API' && apiRoot.data.endpoints, apiRoot.data);
+  const api404 = await req('GET', '/api/does-not-exist');
+  ok('unknown API endpoint returns JSON 404', api404.status === 404 && !!api404.data.error && String(api404.contentType).includes('json'), { status: api404.status, type: api404.contentType });
   ok('security headers on API responses',
     health.headers.get('x-content-type-options') === 'nosniff' &&
     health.headers.get('x-frame-options') === 'DENY' &&
@@ -479,6 +484,37 @@ async function main() {
   section('Payment gateway meta');
   const gw = await req('GET', '/api/payment/gateway', { token: userToken });
   ok('GET /api/payment/gateway', gw.status === 200 && ['razorpay', 'demo'].includes(gw.data.mode), gw.data);
+
+  section('Order cancellation & stock integrity');
+  const stockProductId = prods.data[2].id;
+  const stockBefore = (await req('GET', `/api/products/${stockProductId}`)).data.stock;
+  const addForCancel = await req('POST', '/api/cart', { token: userToken, body: { productId: stockProductId, qty: 2 } });
+  ok('cart accepts a valid quantity', addForCancel.status === 200, addForCancel.data);
+  const cancelOrderRes = await req('POST', '/api/orders', { token: userToken, body: { address, paymentMethod: 'cod' } });
+  ok('order for cancellation created', cancelOrderRes.status === 201, cancelOrderRes.data);
+  const cancelId = cancelOrderRes.data.order.id;
+  ok('stock decremented when order placed', (await req('GET', `/api/products/${stockProductId}`)).data.stock === stockBefore - 2);
+
+  const overStock = await req('POST', '/api/cart', { token: userToken, body: { productId: stockProductId, qty: 9999 } });
+  ok('cart rejects quantity above stock -> 400', overStock.status === 400, overStock.data);
+
+  const cancelRes = await req('POST', `/api/orders/${cancelId}/cancel`, { token: userToken });
+  ok('customer can cancel before dispatch', cancelRes.status === 200 && cancelRes.data.order.status === 'cancelled', cancelRes.data);
+  ok('cancelled order returns stock', (await req('GET', `/api/products/${stockProductId}`)).data.stock === stockBefore);
+  const cancelAgain = await req('POST', `/api/orders/${cancelId}/cancel`, { token: userToken });
+  ok('cancelling twice -> 400', cancelAgain.status === 400);
+
+  const otherSignup = await req('POST', '/api/auth/signup', {
+    body: { name: 'Other Bhakt', email: `other${stamp}@gmail.com`, password: 'Other@1234', city: 'Delhi' },
+  });
+  const otherToken = otherSignup.data && otherSignup.data.token;
+  const idorCancel = await req('POST', `/api/orders/${cancelId}/cancel`, { token: otherToken });
+  ok('cannot cancel another user\'s order -> 404', idorCancel.status === 404);
+
+  const backward = await req('PATCH', `/api/admin/orders/${codId}/status`, { token: adminToken, body: { status: 'placed' } });
+  ok('admin cannot move an order backwards -> 400', backward.status === 400, backward.data);
+  const earlyCancel = await req('POST', `/api/orders/${codId}/cancel`, { token: userToken });
+  ok('delivered orders cannot be self-cancelled -> 400', earlyCancel.status === 400, earlyCancel.data);
 
   section('Cart clear / product delete');
   const clear = await req('DELETE', '/api/cart', { token: userToken });

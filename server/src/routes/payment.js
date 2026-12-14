@@ -46,6 +46,7 @@ router.post('/init', requireAuth('user'), async (req, res) => {
     const { orderId } = req.body || {};
     const order = db.prepare('SELECT * FROM orders WHERE id=? AND user_id=?').get(orderId, req.user.id);
     if (!order) return res.status(404).json({ error: 'Order not found' });
+    if (order.status === 'cancelled') return res.status(400).json({ error: 'This order was cancelled' });
     if (order.payment_method !== 'online') return res.status(400).json({ error: 'This order is Cash on Delivery' });
     if (order.payment_status === 'paid') return res.status(400).json({ error: 'Order already paid' });
 
@@ -83,6 +84,9 @@ router.post('/init', requireAuth('user'), async (req, res) => {
         receipt: `rcpt_${order.order_no}`,
         notes: { order_id: String(order.id), order_no: order.order_no },
       });
+      // Remember which gateway order belongs to this payment so verification
+      // cannot be replayed with a different (cheaper) Razorpay payment.
+      db.prepare('UPDATE payments SET tx_ref=?, gateway=? WHERE id=?').run(rzp.id, 'razorpay', payment.id);
       return res.json({ ...base, mode: 'razorpay', rzp_order_id: rzp.id, key_id: RAZORPAY_KEY_ID });
     }
 
@@ -97,9 +101,14 @@ router.post('/init', requireAuth('user'), async (req, res) => {
 // POST /api/payment/:orderId/complete  { gateway }
 // Demo mode: simulates the user completing payment on the chosen UPI app.
 router.post('/:orderId/complete', requireAuth('user'), (req, res) => {
+  // Never allow the simulated "payment" path when real gateway keys are live.
+  if (gatewayMode() !== 'demo') {
+    return res.status(403).json({ error: 'Live payments must be completed through the Razorpay checkout' });
+  }
   const { gateway = 'upi' } = req.body || {};
   const order = db.prepare('SELECT * FROM orders WHERE id=? AND user_id=?').get(req.params.orderId, req.user.id);
   if (!order) return res.status(404).json({ error: 'Order not found' });
+  if (order.status === 'cancelled') return res.status(400).json({ error: 'This order was cancelled' });
   if (order.payment_method !== 'online') return res.status(400).json({ error: 'This order is Cash on Delivery' });
   if (order.payment_status === 'paid') return res.status(400).json({ error: 'Order already paid' });
 
@@ -119,8 +128,18 @@ router.post('/razorpay/verify', requireAuth('user'), async (req, res) => {
     }
     const order = db.prepare('SELECT * FROM orders WHERE id=? AND user_id=?').get(orderId, req.user.id);
     if (!order) return res.status(404).json({ error: 'Order not found' });
+    if (order.status === 'cancelled') return res.status(400).json({ error: 'This order was cancelled' });
     if (order.payment_method !== 'online') return res.status(400).json({ error: 'This order is Cash on Delivery' });
     if (order.payment_status === 'paid') return res.status(400).json({ error: 'Order already paid' });
+
+    // The gateway order id must be the one this order's payment session
+    // created — otherwise a valid signature from another order could be replayed.
+    const storedPayment = db.prepare(
+      `SELECT * FROM payments WHERE order_id=? AND status='pending' ORDER BY id DESC LIMIT 1`
+    ).get(order.id);
+    if (!storedPayment || storedPayment.tx_ref !== rzp_order_id) {
+      return res.status(400).json({ error: 'Payment session does not match this order. Please retry checkout.' });
+    }
 
     const R = loadClient();
     if (!R) return res.status(500).json({ error: 'Payment gateway not configured' });
@@ -130,11 +149,16 @@ router.post('/razorpay/verify', requireAuth('user'), async (req, res) => {
     const expected = crypto.createHmac('sha256', RAZORPAY_KEY_SECRET).update(body).digest('hex');
     if (expected !== rzp_signature) return res.status(400).json({ error: 'Payment signature verification failed' });
 
-    // Fetch payment details from Razorpay to cross-check amount
+    // Fetch payment details from Razorpay and cross-check the amount/currency.
     let verified = false;
     try {
       const pay = await rzp.payments.fetch(rzp_payment_id);
-      verified = pay && pay.order_id === rzp_order_id && pay.status === 'captured';
+      const expectedAmount = Math.round(order.total * 100);
+      verified = pay
+        && pay.order_id === rzp_order_id
+        && pay.status === 'captured'
+        && Number(pay.amount) === expectedAmount
+        && (pay.currency || 'INR') === 'INR';
     } catch (e) { verified = false; }
     if (!verified) {
       // Signature is valid but payment not captured yet — mark captured if possible

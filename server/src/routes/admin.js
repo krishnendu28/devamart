@@ -9,7 +9,7 @@ router.use((req, res, next) => {
   requireAuth('admin')(req, res, next);
 });
 
-const { orderView } = require('./orders');
+const { orderView, restockOrder } = require('./orders');
 
 // ---------- Dashboard ----------
 router.get('/stats', (req, res) => {
@@ -139,12 +139,38 @@ router.get('/orders', (req, res) => {
 
 router.patch('/orders/:id/status', (req, res) => {
   const { status } = req.body || {};
-  const valid = ['placed', 'packed', 'ready', 'shipped', 'on_the_way', 'delivered', 'cancelled'];
+  const FLOW = ['placed', 'packed', 'ready', 'shipped', 'on_the_way', 'delivered'];
+  const valid = [...FLOW, 'cancelled'];
   if (!valid.includes(status)) return res.status(400).json({ error: 'Invalid status' });
   const order = db.prepare('SELECT * FROM orders WHERE id=?').get(req.params.id);
   if (!order) return res.status(404).json({ error: 'Order not found' });
+  if (order.status === 'cancelled') return res.status(400).json({ error: 'Cancelled orders cannot be changed' });
+  if (status === order.status) {
+    return res.json({ ok: true, order: orderView(order) });
+  }
 
-  db.prepare(`UPDATE orders SET status=?, updated_at=datetime('now') WHERE id=?`).run(status, order.id);
+  if (status === 'cancelled') {
+    if (FLOW.indexOf(order.status) >= FLOW.indexOf('shipped')) {
+      return res.status(400).json({ error: 'A dispatched order cannot be cancelled. Mark it delivered or contact the customer.' });
+    }
+    const wasPaid = order.payment_status === 'paid';
+    const cancel = db.transaction(() => {
+      db.prepare(`UPDATE orders SET status='cancelled', updated_at=datetime('now') WHERE id=?`).run(order.id);
+      if (wasPaid) {
+        db.prepare(`UPDATE orders SET payment_status='refund_pending' WHERE id=?`).run(order.id);
+        db.prepare(`UPDATE payments SET status='refund_pending' WHERE order_id=? AND status='paid'`).run(order.id);
+      }
+      restockOrder(order);
+    });
+    cancel();
+  } else {
+    // Legal forward-only state machine: placed → packed → ready → shipped → on_the_way → delivered.
+    if (FLOW.indexOf(status) <= FLOW.indexOf(order.status)) {
+      return res.status(400).json({ error: `Cannot move an order back from ${order.status} to ${status}` });
+    }
+    db.prepare(`UPDATE orders SET status=?, updated_at=datetime('now') WHERE id=?`).run(status, order.id);
+  }
+
   try { refreshDailyTotals(); } catch (e) { /* best-effort */ }
   const updated = orderView(db.prepare('SELECT * FROM orders WHERE id=?').get(order.id));
   const io = req.app.get('io');

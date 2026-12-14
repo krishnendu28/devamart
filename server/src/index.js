@@ -7,6 +7,7 @@ const cors = require('cors');
 const { Server } = require('socket.io');
 
 const db = require('./db');
+const pkg = require('../package.json');
 const { svgPlaceholder } = require('./images');
 const { verifyToken } = require('./auth');
 const { securityHeaders, corsOrigin, rateLimit } = require('./security');
@@ -51,7 +52,37 @@ app.get('/images/placeholder/:id.svg', (req, res) => {
 });
 
 // ---------- REST API ----------
-app.get('/api/health', (req, res) => res.json({ ok: true, service: 'DevaMart API', time: new Date().toISOString() }));
+app.get('/', (req, res) => {
+  res.json({
+    name: 'DevaMart API',
+    status: 'ok',
+    version: pkg.version,
+    health: '/api/health',
+    endpoints: {
+      catalogue: '/api/products',
+      categories: '/api/categories',
+      auth: '/api/auth/login',
+      cart: '/api/cart',
+      orders: '/api/orders',
+      tracking: '/api/orders/track/:orderNo',
+      admin: '/api/admin',
+    },
+  });
+});
+
+app.get('/api/health', (req, res) => {
+  let dbStatus = 'ok';
+  try { db.prepare('SELECT 1 AS ok').get(); } catch (e) { dbStatus = 'unavailable'; }
+  const healthy = dbStatus === 'ok';
+  res.status(healthy ? 200 : 503).json({
+    ok: healthy,
+    service: 'DevaMart API',
+    version: pkg.version,
+    db: dbStatus,
+    uptime_seconds: Math.round(process.uptime()),
+    time: new Date().toISOString(),
+  });
+});
 
 app.use('/api/auth', require('./routes/auth'));
 app.use('/api/addresses', require('./routes/addresses'));
@@ -62,6 +93,9 @@ app.use('/api/payment', require('./routes/payment'));
 app.use('/api/chat', require('./routes/chat'));
 app.use('/api/content', require('./routes/content'));
 app.use('/api/admin', require('./routes/admin'));
+
+// Consistent JSON 404 for every unknown API path (never an HTML error page).
+app.use('/api', (req, res) => res.status(404).json({ error: `Endpoint not found: ${req.method} ${req.originalUrl}` }));
 
 // ---------- Optional: serve built frontends in production ----------
 const USER_DIST = path.join(__dirname, '..', '..', 'client-user', 'dist');
