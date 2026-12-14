@@ -77,11 +77,18 @@ async function fetchBlob(pathname) {
 }
 
 async function latestRemoteRev() {
-  // Walk HEAD requests up the chain instead of trusting `list`, which can lag
-  // behind a just-published revision and make two writers pick the same number.
-  const { head } = require('@vercel/blob');
+  // Use list() to find the highest existing revision (covers fresh instances
+  // after old snapshots were pruned), then HEAD-walk forward so a just-published
+  // revision that hasn't appeared in list() yet is still seen.
+  const { head, list } = require('@vercel/blob');
   let rev = localRev;
-  for (let i = 0; i < 100; i++) {
+  try {
+    const { blobs } = await list({ prefix: `${PREFIX}-`, token: TOKEN, limit: 1000 });
+    for (const blob of blobs) rev = Math.max(rev, revFromPath(blob.pathname));
+  } catch (e) {
+    // Fall back to the local revision; the HEAD walk below may still advance it.
+  }
+  for (let i = 0; i < 20; i++) {
     try {
       await head(snapPath(rev + 1), { token: TOKEN });
       rev += 1;
