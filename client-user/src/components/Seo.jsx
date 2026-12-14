@@ -35,7 +35,7 @@ export default function Seo({ title, description, path = '/', image, jsonLd, noi
     const fullTitle = title ? `${title} | DevaMart` : DEFAULT_TITLE;
     const desc = description || DEFAULT_DESC;
     const url = `${SITE_URL}${path === '/' ? '/' : path}`;
-    const ogImage = image || `${SITE_URL}/logo.jpeg`;
+    const ogImage = image || `${SITE_URL}/og-cover.jpg`;
 
     document.title = fullTitle;
     setMeta('name', 'description', desc);
@@ -48,6 +48,10 @@ export default function Seo({ title, description, path = '/', image, jsonLd, noi
     setMeta('property', 'og:description', desc);
     setMeta('property', 'og:url', url);
     setMeta('property', 'og:image', ogImage);
+    if (!image) {
+      setMeta('property', 'og:image:width', '1200');
+      setMeta('property', 'og:image:height', '630');
+    }
 
     setMeta('name', 'twitter:card', 'summary_large_image');
     setMeta('name', 'twitter:title', fullTitle);
