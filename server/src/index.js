@@ -30,7 +30,12 @@ app.set('trust proxy', 1);
 app.disable('x-powered-by');
 app.use(securityHeaders);
 app.use(cors({ origin: originCheck, methods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'], maxAge: 86400 }));
-app.use(express.json({ limit: '512kb' }));
+// Keep the exact raw bytes for signed gateway webhooks (HMAC must verify the
+// bytes Razorpay signed, not a re-serialised object).
+app.use(express.json({
+  limit: '512kb',
+  verify: (req, res, buf) => { if (req.path === '/api/payment/webhook') req.rawBody = buf; },
+}));
 
 // Broad abuse guard; credential endpoints have their own stricter limiter.
 app.use('/api', rateLimit({ windowMs: 60 * 1000, max: 600, message: 'Too many requests. Please slow down.' }));

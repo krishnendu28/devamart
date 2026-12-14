@@ -1,4 +1,5 @@
 const express = require('express');
+const crypto = require('crypto');
 const db = require('../db');
 const { requireAuth } = require('../middleware');
 
@@ -6,6 +7,7 @@ const router = express.Router();
 
 const RAZORPAY_KEY_ID = process.env.RAZORPAY_KEY_ID || '';
 const RAZORPAY_KEY_SECRET = process.env.RAZORPAY_KEY_SECRET || '';
+const RAZORPAY_WEBHOOK_SECRET = process.env.RAZORPAY_WEBHOOK_SECRET || '';
 const gatewayMode = () => (RAZORPAY_KEY_ID && RAZORPAY_KEY_SECRET ? 'razorpay' : 'demo');
 
 function loadClient() {
@@ -20,6 +22,105 @@ function razorClient() {
 // GET /api/payment/gateway  -> which gateway is active
 router.get('/gateway', (req, res) => {
   res.json({ mode: gatewayMode(), key_id: RAZORPAY_KEY_ID });
+});
+
+function safeEqualHex(a, b) {
+  const left = Buffer.from(String(a || ''));
+  const right = Buffer.from(String(b || ''));
+  return left.length === right.length && crypto.timingSafeEqual(left, right);
+}
+
+function eventIdFor(req) {
+  const header = String(req.headers['x-razorpay-event-id'] || '');
+  return header || crypto.createHash('sha256').update(req.rawBody || Buffer.alloc(0)).digest('hex');
+}
+
+function noteOrderId(entity) {
+  const notes = entity?.notes || {};
+  const receipt = String(entity?.receipt || '');
+  const id = Number(notes.order_id || String(receipt).replace(/^rcpt_/, ''));
+  return Number.isInteger(id) && id > 0 ? id : null;
+}
+
+function setPaymentFailed(payment, gateway, errorCode, io) {
+  const tx = db.transaction(() => {
+    db.prepare(`UPDATE payments SET status='failed', gateway=COALESCE(?,gateway), tx_ref=COALESCE(tx_ref,?) WHERE id=?`)
+      .run(gateway, errorCode || `FAILED${Date.now()}`, payment.id);
+    db.prepare(`UPDATE orders SET payment_status='failed', updated_at=datetime('now') WHERE id=? AND payment_status='pending'`)
+      .run(payment.order_id);
+  });
+  tx();
+  const order = db.prepare('SELECT * FROM orders WHERE id=?').get(payment.order_id);
+  if (io && order) io.emit('payment:failed', { order_no: order.order_no, gateway, error: errorCode || 'payment_failed' });
+}
+
+function setRefundPending(order, io) {
+  db.prepare(`UPDATE orders SET payment_status='refund_pending', updated_at=datetime('now') WHERE id=?`).run(order.id);
+  if (io) io.emit('order:updated', { id: order.id, order_no: order.order_no, status: order.status, payment_status: 'refund_pending' });
+}
+
+// POST /api/payment/webhook  — Razorpay signed events. No user session; the
+// HMAC over the raw request body is the only authority for these mutations.
+router.post('/webhook', (req, res) => {
+  const signature = req.headers['x-razorpay-signature'];
+  if (!RAZORPAY_WEBHOOK_SECRET || !req.rawBody || !signature) {
+    return res.status(400).json({ error: 'Payment webhook is not configured' });
+  }
+  const expected = crypto.createHmac('sha256', RAZORPAY_WEBHOOK_SECRET).update(req.rawBody).digest('hex');
+  if (!safeEqualHex(expected, signature)) return res.status(400).json({ error: 'Invalid webhook signature' });
+
+  const body = req.body || {};
+  const eventType = String(body.event || '');
+  const eventId = eventIdFor(req);
+  const inserted = db.prepare(
+    `INSERT OR IGNORE INTO payment_events (event_id, event_type, status, payload) VALUES (?,?,?,?)`
+  ).run(eventId, eventType, 'received', JSON.stringify(body).slice(0, 20000));
+  if (!inserted.changes) return res.json({ ok: true, duplicate: true });
+
+  try {
+    const entity = body.payload?.payment?.entity || body.payload?.refund?.entity || {};
+    const io = req.app.get('io');
+    let handled = false;
+
+    if (eventType === 'payment.captured' || eventType === 'order.paid') {
+      const orderId = noteOrderId(entity);
+      const order = orderId ? db.prepare('SELECT * FROM orders WHERE id=?').get(orderId) : null;
+      if (order && order.status !== 'cancelled' && order.payment_status !== 'paid') {
+        const payment = db.prepare(
+          `SELECT * FROM payments WHERE order_id=? AND status IN ('pending','failed') ORDER BY id DESC LIMIT 1`
+        ).get(order.id);
+        const gatewayOrderId = String(entity.order_id || '');
+        const matchesSession = payment && (!payment.tx_ref || payment.tx_ref === gatewayOrderId || payment.tx_ref === String(entity.id || ''));
+        const amountMatches = Number(entity.amount) === Math.round(order.total * 100);
+        const currency = String(entity.currency || 'INR').toUpperCase();
+        if (payment && matchesSession && amountMatches && currency === 'INR') {
+          markPaid(order, 'razorpay', String(entity.id || gatewayOrderId), io);
+          handled = true;
+        }
+      }
+    } else if (eventType === 'payment.failed') {
+      const payment = db.prepare(`SELECT * FROM payments WHERE tx_ref=? ORDER BY id DESC LIMIT 1`).get(String(entity.order_id || ''));
+      if (payment) {
+        setPaymentFailed(payment, 'razorpay', entity.error_code || entity.error_description, io);
+        handled = true;
+      }
+    } else if (eventType === 'refund.processed' || eventType === 'refund.failed') {
+      const payment = db.prepare(`SELECT * FROM payments WHERE tx_ref=? ORDER BY id DESC LIMIT 1`).get(String(entity.payment_id || entity.order_id || ''));
+      const order = payment ? db.prepare('SELECT * FROM orders WHERE id=?').get(payment.order_id) : null;
+      if (order) {
+        setRefundPending(order, io);
+        handled = true;
+      }
+    }
+
+    db.prepare('UPDATE payment_events SET status=? WHERE event_id=?').run(handled ? 'processed' : 'ignored', eventId);
+    return res.json({ ok: true, handled, event: eventType });
+  } catch (e) {
+    // Allow a gateway retry of this same event after a transient failure.
+    db.prepare('DELETE FROM payment_events WHERE event_id=?').run(eventId);
+    console.error('payment webhook error', e);
+    return res.status(500).json({ error: 'Could not process webhook' });
+  }
 });
 
 function markPaid(order, gateway, tx, io) {

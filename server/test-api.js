@@ -4,11 +4,13 @@
  * then shuts down.  Run:  node test-api.js
  */
 process.env.PORT = process.env.PORT || '4100';
+process.env.RAZORPAY_WEBHOOK_SECRET = process.env.RAZORPAY_WEBHOOK_SECRET || 'dm-test-webhook-secret';
 
 const { spawn, spawnSync } = require('child_process');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
+const crypto = require('crypto');
 const io = require('socket.io-client');
 
 const PORT = process.env.PORT;
@@ -493,6 +495,18 @@ async function main() {
   section('Payment gateway meta');
   const gw = await req('GET', '/api/payment/gateway', { token: userToken });
   ok('GET /api/payment/gateway', gw.status === 200 && ['razorpay', 'demo'].includes(gw.data.mode), gw.data);
+
+  section('Payment webhook (signature + idempotency)');
+  const whBody = JSON.stringify({ event: 'payment.failed', payload: { payment: { entity: { order_id: 'order_not_found', error_code: 'failed' } } } });
+  const whBad = await fetch(BASE + '/api/payment/webhook', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-razorpay-signature': 'bad', 'x-razorpay-event-id': 'evt_test_bad' }, body: whBody });
+  ok('webhook rejects bad signature', whBad.status === 400);
+  const goodSig = crypto.createHmac('sha256', process.env.RAZORPAY_WEBHOOK_SECRET).update(whBody).digest('hex');
+  const whGood = await fetch(BASE + '/api/payment/webhook', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-razorpay-signature': goodSig, 'x-razorpay-event-id': 'evt_test_1' }, body: whBody });
+  const whGoodData = await whGood.json().catch(() => ({}));
+  ok('webhook accepts valid signature', whGood.status === 200 && whGoodData.ok === true, whGoodData);
+  const whDup = await fetch(BASE + '/api/payment/webhook', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-razorpay-signature': goodSig, 'x-razorpay-event-id': 'evt_test_1' }, body: whBody });
+  const whDupData = await whDup.json().catch(() => ({}));
+  ok('webhook dedupes duplicate event id', whDup.status === 200 && whDupData.duplicate === true, whDupData);
 
   section('Order cancellation & stock integrity');
   const stockProductId = prods.data[2].id;
