@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { api, getSocket, money } from '../api';
+import { api, getSocket, connectEvents, money } from '../api';
 import ProductCard from '../components/ProductCard';
 import Icon from '../components/Icons';
 import Seo, { SITE_URL } from '../components/Seo';
