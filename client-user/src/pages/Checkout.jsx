@@ -25,7 +25,7 @@ const PAY_OPTIONS = [
 ];
 
 export default function Checkout() {
-  const { cart } = useCart();
+  const { cart, clear } = useCart();
   const { user } = useAuth();
   const navigate = useNavigate();
   const memory = savedAddress();
@@ -101,7 +101,19 @@ export default function Checkout() {
         } catch (e) { /* non-critical */ }
       }
 
-      const d = await api('/api/orders', { method: 'POST', body: { address, paymentMethod, upiApp: pay === 'cod' ? undefined : pay, note } });
+      const d = await api('/api/orders', {
+        method: 'POST',
+        body: {
+          address,
+          paymentMethod,
+          upiApp: pay === 'cod' ? undefined : pay,
+          note,
+          // The browser cart is authoritative; the API re-prices and re-checks
+          // stock for every line, so a tampered price or qty is rejected.
+          items: cart.items.map(i => ({ productId: i.product_id, qty: i.qty })),
+        },
+      });
+      await clear();
       toast(`Order ${d.order.order_no} placed!`);
       if (paymentMethod === 'online') {
         navigate(`/payment/${d.order.id}?app=${encodeURIComponent(pay)}`);

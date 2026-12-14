@@ -73,12 +73,40 @@ router.post('/', requireAuth('user'), orderLimiter, (req, res) => {
   const cleanNote = String(note || '').trim().slice(0, 500);
   const cleanUpi = ['gpay', 'phonepe', 'paytm', 'upi'].includes(upiApp) ? upiApp : 'upi';
 
-  const cartRows = db.prepare(`
-    SELECT ci.id AS cart_id, ci.qty, p.*, c.name AS category_name
-    FROM cart_items ci JOIN products p ON p.id=ci.product_id AND p.active=1
-    JOIN categories c ON c.id=p.category_id
-    WHERE ci.user_id=?
-  `).all(req.user.id);
+  // The storefront keeps the cart in the browser, so the request may carry the
+  // lines directly. Every line is re-priced from the catalogue and re-checked
+  // against stock, so a tampered price, quantity or unknown product is rejected.
+  const submitted = Array.isArray(req.body?.items) ? req.body.items : [];
+  let cartRows;
+
+  if (submitted.length) {
+    const wanted = new Map();
+    for (const line of submitted.slice(0, 50)) {
+      const id = parseInt(line && (line.productId ?? line.product_id ?? line.id), 10);
+      const qty = Math.max(1, Math.min(99, parseInt(line && line.qty, 10) || 1));
+      if (!id) continue;
+      wanted.set(id, Math.min(99, (wanted.get(id) || 0) + qty));
+    }
+    const ids = [...wanted.keys()];
+    if (!ids.length) return res.status(400).json({ error: 'Your cart is empty' });
+
+    const rows = db.prepare(`
+      SELECT p.*, c.name AS category_name
+      FROM products p JOIN categories c ON c.id=p.category_id
+      WHERE p.active=1 AND p.id IN (${ids.map(() => '?').join(',')})
+    `).all(...ids);
+    if (rows.length !== ids.length) {
+      return res.status(400).json({ error: 'One or more items in your cart are no longer available. Please refresh your cart.' });
+    }
+    cartRows = rows.map(r => ({ ...r, qty: wanted.get(r.id) }));
+  } else {
+    cartRows = db.prepare(`
+      SELECT ci.id AS cart_id, ci.qty, p.*, c.name AS category_name
+      FROM cart_items ci JOIN products p ON p.id=ci.product_id AND p.active=1
+      JOIN categories c ON c.id=p.category_id
+      WHERE ci.user_id=?
+    `).all(req.user.id);
+  }
 
   if (!cartRows.length) return res.status(400).json({ error: 'Your cart is empty' });
 

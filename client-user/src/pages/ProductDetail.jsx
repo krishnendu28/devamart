@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { api, getSocket, money, placeholderUrl } from '../api';
 import { useCart } from '../context/CartContext';
-import { useAuth } from '../context/AuthContext';
 import { useFavorites } from '../context/FavoritesContext';
 import { toast } from '../components/Toast';
 import Icon from '../components/Icons';
@@ -19,7 +18,6 @@ export default function ProductDetail() {
   const [activeImg, setActiveImg] = useState('');
   const [justAdded, setJustAdded] = useState(false);
   const { add, busy } = useCart();
-  const { user } = useAuth();
   const { has, toggle } = useFavorites();
   const navigate = useNavigate();
 
@@ -62,12 +60,7 @@ export default function ProductDetail() {
   }, [id]);
 
   async function handleAdd() {
-    if (!user) {
-      toast('Please login to add items to cart');
-      navigate('/login', { state: { from: `/product/${id}` } });
-      return false;
-    }
-    const ok = await add(product.id, qty);
+    const ok = await add(product, qty);
     if (ok) {
       setJustAdded(true);
       toast(`Added ${product.name} to cart`);

@@ -204,10 +204,11 @@ async function main() {
 
   section('Socket.io realtime');
   let gotNewOrder = null, gotStatusUpdate = null, gotProductChange = null;
+  const newOrderEvents = [];
   const sock = io(BASE, { transports: ['websocket'] });
   await new Promise((resolve) => { sock.on('connect', resolve); setTimeout(resolve, 2000); });
   sock.emit('join-admin', adminToken);
-  sock.on('order:new', o => { gotNewOrder = o; });
+  sock.on('order:new', o => { gotNewOrder = o; newOrderEvents.push(o); });
   sock.on('order:updated', o => { gotStatusUpdate = o; });
   sock.on('product:changed', p => { gotProductChange = p; });
   await wait(400);
@@ -229,8 +230,24 @@ async function main() {
   const badAddr = await req('POST', '/api/orders', { token: userToken, body: { address: { name: 'x' }, paymentMethod: 'cod' } });
   ok('incomplete address -> 400', badAddr.status === 400);
 
+  section('Orders (browser cart lines)');
+  const directProd = prods.data[3];
+  const directStockBefore = (await req('GET', `/api/products/${directProd.id}`)).data.stock;
+  const direct = await req('POST', '/api/orders', {
+    token: userToken,
+    body: { address, paymentMethod: 'cod', items: [{ productId: directProd.id, qty: 2, price: 1 }] },
+  });
+  ok('order accepts submitted cart lines', direct.status === 201 && direct.data.order.items.length === 1, direct.data);
+  ok('client-supplied price is ignored', direct.data.order.items[0].price === directProd.price && direct.data.order.subtotal === +(directProd.price * 2).toFixed(2), direct.data.order);
+  ok('submitted cart lines decrement stock', (await req('GET', `/api/products/${directProd.id}`)).data.stock === directStockBefore - 2);
+  const ghostItem = await req('POST', '/api/orders', {
+    token: userToken,
+    body: { address, paymentMethod: 'cod', items: [{ productId: 999999, qty: 1 }] },
+  });
+  ok('unknown submitted product -> 400', ghostItem.status === 400, ghostItem.data);
+
   const myOrders = await req('GET', '/api/orders', { token: userToken });
-  ok('GET /api/orders (mine)', myOrders.status === 200 && myOrders.data.length === 1);
+  ok('GET /api/orders (mine)', myOrders.status === 200 && myOrders.data.length === 2);
 
   const getOrder = await req('GET', `/api/orders/${codId}`, { token: userToken });
   ok('GET /api/orders/:id', getOrder.status === 200 && getOrder.data.id === codId);
@@ -245,7 +262,7 @@ async function main() {
   ok('unknown order number 404', trackBad.status === 404);
 
   await wait(400);
-  ok('socket order:new fired to admin', !!gotNewOrder && gotNewOrder.order_no === codOrder.data.order.order_no, gotNewOrder);
+  ok('socket order:new fired to admin', newOrderEvents.some(o => o && o.order_no === codOrder.data.order.order_no), newOrderEvents);
 
   section('Orders (Online payment)');
   await req('POST', '/api/cart', { token: userToken, body: { productId: prods.data[1].id, qty: 1 } });

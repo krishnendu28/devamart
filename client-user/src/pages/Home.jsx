@@ -5,7 +5,6 @@ import ProductCard from '../components/ProductCard';
 import Icon from '../components/Icons';
 import Seo, { SITE_URL } from '../components/Seo';
 import { toast } from '../components/Toast';
-import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
 
 const CATEGORY_PHOTOS = {
@@ -94,7 +93,6 @@ export default function Home() {
   const [loading, setLoading] = useState(true);
   const navigate = useNavigate();
   const ioRef = useRef(null);
-  const { user } = useAuth();
   const { add, busy } = useCart();
 
   const slides = bannerSlides(banners);
@@ -143,19 +141,25 @@ export default function Home() {
         entries.forEach(e => {
           if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); }
         });
-      }, { threshold: 0.12, rootMargin: '0px 0px -36px 0px' });
+      }, { threshold: 0.01, rootMargin: '0px 0px -24px 0px' });
       ioRef.current = io;
-      document.querySelectorAll('.reveal').forEach(el => io.observe(el));
+      document.querySelectorAll('.reveal:not(.in)').forEach(el => io.observe(el));
     }, 80);
-    return () => { clearTimeout(t); ioRef.current?.disconnect(); };
+
+    // Safety net: never leave content permanently invisible if the observer
+    // misses it (fast scroll, restored scroll position, prerender, headless).
+    const settle = setTimeout(() => {
+      document.querySelectorAll('.reveal').forEach(el => el.classList.add('in'));
+    }, 3500);
+
+    return () => { clearTimeout(t); clearTimeout(settle); ioRef.current?.disconnect(); };
   }, [loading]);
 
   const go = (i) => setSlide((i + slides.length) % slides.length);
 
   function addSpotlight() {
     if (!spotlight) return;
-    if (!user) { toast('Please login to add items to cart'); navigate('/login'); return; }
-    add(spotlight.id, 1).then(ok => { if (ok) toast(`Added to cart · ${spotlight.name}`); });
+    add(spotlight, 1).then(ok => { if (ok) toast(`Added to cart · ${spotlight.name}`); });
   }
 
   return (
