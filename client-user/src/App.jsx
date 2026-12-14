@@ -49,7 +49,7 @@ export default function App() {
           <Route path="/shop" element={<Shop />} />
           <Route path="/favorites" element={<Favorites />} />
           <Route path="/product/:id" element={<ProductDetail />} />
-          <Route path="/cart" element={<Protected><CartPage /></Protected>} />
+          <Route path="/cart" element={<CartPage />} />
           <Route path="/checkout" element={<Protected><Checkout /></Protected>} />
           <Route path="/payment/:orderId" element={<Protected><Payment /></Protected>} />
           <Route path="/orders" element={<Protected><Orders /></Protected>} />

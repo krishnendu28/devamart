@@ -189,7 +189,9 @@ export default function Home() {
                 <div className="slide-content">
                   <div className="sc-inner">
                     <span className="eyebrow">{s.eyebrow}</span>
-                    <h1>{splitTitle(String(s.title) || '')}</h1>
+                    {i === slide
+                      ? <h1>{splitTitle(String(s.title) || '')}</h1>
+                      : <h2 aria-hidden="true">{splitTitle(String(s.title) || '')}</h2>}
                     {s.sub && <p>{s.sub}</p>}
                     {s.chips.length > 0 && (
                       <div className="slide-chips">
