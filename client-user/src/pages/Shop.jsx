@@ -72,12 +72,12 @@ export default function Shop() {
       <Seo title={seoTitle} description={seoDesc} path={category ? `/shop?category=${category}` : '/shop'} />
       <div className="section-title">
         <div>
-          <h2>{category ? activeCat?.name || 'Products' : q ? `Results for "${q}"` : 'All Products'}</h2>
+          <h1>{category ? activeCat?.name || 'Products' : q ? `Results for "${q}"` : 'All Products'}</h1>
           <span className="sub">{products.length} products</span>
         </div>
         <div className="row">
           {q && <button className="btn ghost sm" onClick={() => setParam('q', '')}>Clear search ×</button>}
-          <select value={sort} onChange={e => setParam('sort', e.target.value)}>
+          <select aria-label="Sort products" value={sort} onChange={e => setParam('sort', e.target.value)}>
             <option value="default">Sort: Recommended</option>
             <option value="price_asc">Price: Low to High</option>
             <option value="price_desc">Price: High to Low</option>

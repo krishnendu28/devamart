@@ -73,7 +73,7 @@ export default function Navbar() {
             <Link to="/" className="brand">
               <span className="logo"><img src="/logo.jpeg" alt="DevaMart" /></span>
               <span className="brand-text">
-                <h1>DevaMart</h1>
+                <span className="brand-name">DevaMart</span>
                 <small>Puja · Astrology · Vastu</small>
               </span>
             </Link>

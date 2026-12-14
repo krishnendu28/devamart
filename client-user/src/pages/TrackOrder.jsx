@@ -69,7 +69,7 @@ export default function TrackOrder() {
   return (
     <div className="container page">
       <Seo title="Track Order" description="Track your DevaMart order live — packed, shipped, on the way and delivered." path="/track" />
-      <div className="section-title"><h2>Track Your Order</h2><span className="sub">Live status: Packed → Ready for Dispatch → Shipped → On The Way → Delivered</span></div>
+      <div className="section-title"><h1>Track Your Order</h1><span className="sub">Live status: Packed → Ready for Dispatch → Shipped → On The Way → Delivered</span></div>
       <div className="track-wrap">
         <div className="prose" style={{ padding: 20 }}>
           <div className="row">

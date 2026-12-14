@@ -123,7 +123,7 @@ export default function ProductDetail() {
         <div>
           <span className="cat" style={{ fontWeight: 700, letterSpacing: 1.5, textTransform: 'uppercase', fontSize: '.78rem' }}>{product.category_name}</span>
           <div className="pd-head">
-            <h2>{product.name}</h2>
+            <h1>{product.name}</h1>
             <button className={`fav-btn big ${has(product.id) ? 'on' : ''}`} onClick={onFav} title="Add to favorites"><Icon name="heart" size={21} /></button>
           </div>
           {product.sku && <span className="muted small">SKU: {product.sku}</span>}

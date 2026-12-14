@@ -17,7 +17,7 @@ export default function Footer() {
           <div className="ft-brand">
             <div className="brand">
               <span className="logo"><img src="/logo.jpeg" alt="DevaMart" /></span>
-              <span><h1>DevaMart</h1><small>Puja &amp; Astrology</small></span>
+              <span><span className="brand-name">DevaMart</span><small>Puja &amp; Astrology</small></span>
             </div>
             <p>Authentic puja kits, idols, rudraksha and healing crystals — delivered with respect to your rituals. Serving devotees across India.</p>
             <form className="newsletter" onSubmit={sub}>

@@ -13,7 +13,7 @@ export default function Favorites() {
       <div className="section-title">
         <div>
           <span className="eyebrow">Your wishlist</span>
-          <h2>My Favorites</h2>
+          <h1>My Favorites</h1>
         </div>
         {favs.length > 0 && <button className="btn ghost sm" onClick={clear}>Clear all</button>}
       </div>

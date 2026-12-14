@@ -22,3 +22,5 @@ data/
 
 # generated QA reports
 *-report.json
+
+.vercel

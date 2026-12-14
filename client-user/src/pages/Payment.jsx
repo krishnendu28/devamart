@@ -111,7 +111,7 @@ export default function Payment() {
         <Seo title="Secure Payment" description="Secure UPI payment for your DevaMart order." path="/payment" noindex />
         <div className="pay-card center">
           <div className="big" style={{ fontSize: 46, color: 'var(--red)' }}><Icon name="warn" size={42} /></div>
-          <h2>Payment unavailable</h2>
+          <h1>Payment unavailable</h1>
           <p className="muted">{err}</p>
           <Link to="/orders" className="btn mt">Go to My Orders</Link>
         </div>
@@ -125,7 +125,7 @@ export default function Payment() {
         <Seo title="Secure Payment" description="Secure UPI payment for your DevaMart order." path="/payment" noindex />
         <div className="pay-card center">
           <div className="big" style={{ fontSize: 52, color: 'var(--green)' }}><Icon name="check" size={48} /></div>
-          <h2>Payment Successful!</h2>
+          <h1>Payment Successful!</h1>
           <p>Order <b>{session?.tx?.order_no}</b> confirmed.<br />Transaction ref: <b>{session?.tx?.tx_ref}</b></p>
           <div style={{ margin: '10px auto' }}><Diya size={44} /></div>
           <p className="muted small">Redirecting to tracking…</p>
@@ -142,7 +142,7 @@ export default function Payment() {
       <Seo title="Secure Payment" description="Secure UPI payment for your DevaMart order." path="/payment" noindex />
       <div className="pay-card">
         <div className="center">
-          <h2>Secure Payment</h2>
+          <h1>Secure Payment</h1>
           <p className="muted">Order #{session?.order_no}</p>
         </div>
         <div className="pay-amount">

@@ -17,7 +17,7 @@ export function InfoLayout({ children, title, updated, path, description, noinde
       <Seo title={title} description={description} path={path} noindex={noindex} />
       <div className="container page">
         <div className="section-title">
-          <div><h2>{title}</h2>{updated && <span className="sub">Last updated: {updated}</span>}</div>
+          <div><h1>{title}</h1>{updated && <span className="sub">Last updated: {updated}</span>}</div>
         </div>
         {children}
       </div>

@@ -52,7 +52,7 @@ export default function Orders() {
   return (
     <div className="container page">
       <Seo title="My Orders" description="Track every DevaMart order with live status updates." path="/orders" noindex />
-      <div className="section-title"><h2>My Orders</h2><span className="sub">{orders.length} order{orders.length !== 1 ? 's' : ''} · live updates enabled</span></div>
+      <div className="section-title"><h1>My Orders</h1><span className="sub">{orders.length} order{orders.length !== 1 ? 's' : ''} · live updates enabled</span></div>
       {loading ? (
         <div className="loading">Loading orders…</div>
       ) : orders.length === 0 ? (

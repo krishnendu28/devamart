@@ -41,7 +41,7 @@ export default function Login() {
       <Seo title="Login" description="Login to DevaMart to shop authentic puja kits, track orders and reuse your saved delivery addresses." path="/login" noindex />
       <div className="auth-card">
         <div className="logo-big"><img src="/logo.jpeg" alt="DevaMart" /></div>
-        <h2>Welcome Back</h2>
+        <h1>Welcome Back</h1>
         <p className="muted-center">Login to shop puja kits &amp; track your orders</p>
         {err && <div className="alert err">{err}</div>}
         <form onSubmit={submit}>

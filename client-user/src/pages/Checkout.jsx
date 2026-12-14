@@ -128,13 +128,13 @@ export default function Checkout() {
   }
 
   if (!cart.items.length) {
-    return <div className="container page"><Seo title="Checkout" description="Secure checkout at DevaMart." path="/checkout" noindex /><div className="empty"><div className="big"><Icon name="cart" size={52} /></div><h2>Nothing to checkout</h2><button className="btn mt" onClick={() => navigate('/shop')}>Shop Now</button></div></div>;
+    return <div className="container page"><Seo title="Checkout" description="Secure checkout at DevaMart." path="/checkout" noindex /><div className="empty"><div className="big"><Icon name="cart" size={52} /></div><h1>Nothing to checkout</h1><button className="btn mt" onClick={() => navigate('/shop')}>Shop Now</button></div></div>;
   }
 
   return (
     <div className="container page" style={{ maxWidth: 980 }}>
       <Seo title="Checkout" description="Secure checkout at DevaMart — saved addresses, COD and UPI." path="/checkout" noindex />
-      <div className="section-title"><h2>Checkout</h2></div>
+      <div className="section-title"><h1>Checkout</h1></div>
       <div className="cart-layout">
         <div className="prose" style={{ padding: 22 }}>
           {saved.length > 0 && (

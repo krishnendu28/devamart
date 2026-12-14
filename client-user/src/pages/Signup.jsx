@@ -35,7 +35,7 @@ export default function Signup() {
       <Seo title="Create Account" description="Create your DevaMart account to shop authentic puja products, save addresses and track orders." path="/signup" noindex />
       <div className="auth-card">
         <div className="logo-big"><img src="/logo.jpeg" alt="DevaMart" /></div>
-        <h2>Create Account</h2>
+        <h1>Create Account</h1>
         <p className="muted-center">Join DevaMart to shop &amp; track orders</p>
         {err && <div className="alert err">{err}</div>}
         <form onSubmit={submit}>

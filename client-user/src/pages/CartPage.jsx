@@ -36,7 +36,7 @@ export default function CartPage() {
         <Seo title="My Cart" description="Review your DevaMart cart and proceed to secure checkout." path="/cart" noindex />
         <div className="empty">
           <div className="big"><Icon name="cart" size={52} /></div>
-          <h2>Your cart is empty</h2>
+          <h1>Your cart is empty</h1>
           <p>Add puja kits, rudraksha or crystals to begin.</p>
           <Link to="/shop" className="btn mt">Start Shopping</Link>
         </div>
@@ -47,7 +47,7 @@ export default function CartPage() {
   return (
     <div className="container page">
       <Seo title="My Cart" description="Review your DevaMart cart and proceed to secure checkout." path="/cart" noindex />
-      <div className="section-title"><h2>My Cart</h2><span className="sub">{cart.count} item{cart.count !== 1 ? 's' : ''}</span></div>
+      <div className="section-title"><h1>My Cart</h1><span className="sub">{cart.count} item{cart.count !== 1 ? 's' : ''}</span></div>
 
       <div className="deliver-bar">
         <span className="deliver-ic"><Icon name="truck" size={20} /></span>

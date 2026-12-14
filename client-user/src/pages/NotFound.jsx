@@ -8,7 +8,7 @@ export default function NotFound() {
       <Seo title="Page Not Found" description="The page you are looking for does not exist at DevaMart." path="/404" noindex />
       <div className="empty">
         <div className="big"><Icon name="lamp" size={52} /></div>
-        <h2>Page not found</h2>
+        <h1>Page not found</h1>
         <p>The page you were looking for has moved or never existed. Let’s get you back to the puja essentials.</p>
         <div className="row mt" style={{ justifyContent: 'center', flexWrap: 'wrap' }}>
           <Link to="/" className="btn">Back to Home</Link>
