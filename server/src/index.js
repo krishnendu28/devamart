@@ -7,13 +7,14 @@ const cors = require('cors');
 const { Server } = require('socket.io');
 
 const db = require('./db');
+const persist = require('./persist');
 const pkg = require('../package.json');
 const { svgPlaceholder } = require('./images');
 const { verifyToken } = require('./auth');
 const { securityHeaders, corsOrigin, rateLimit } = require('./security');
 
-// On serverless (Vercel) the SQLite file is in ephemeral storage — seed it fresh when empty.
-try { require('./seed').autoSeedIfEmpty(); } catch (e) { console.error('auto-seed check failed', e); }
+let waitUntil = () => {};
+try { ({ waitUntil } = require('@vercel/functions')); } catch (e) { /* local dev */ }
 
 const app = express();
 const server = http.createServer(app);
@@ -36,6 +37,25 @@ app.use(express.json({ limit: '512kb' }));
 
 // Broad abuse guard; credential endpoints have their own stricter limiter.
 app.use('/api', rateLimit({ windowMs: 60 * 1000, max: 600, message: 'Too many requests. Please slow down.' }));
+
+// On serverless, restore the latest durable snapshot before any route touches
+// SQLite, and seed a genuinely new database exactly once.
+app.use(async (req, res, next) => {
+  try { await persist.bootstrap(); } catch (e) { console.error('[db] bootstrap failed:', e.message); }
+  next();
+});
+
+// Persist a snapshot after every mutating request. waitUntil keeps the
+// serverless function alive until the upload finishes.
+app.use((req, res, next) => {
+  if (persist.ENABLED && !['GET', 'HEAD', 'OPTIONS'].includes(req.method)) {
+    res.on('finish', () => {
+      const job = persist.schedulePush();
+      try { waitUntil(job); } catch (e) { /* outside a request context (self-hosted) */ }
+    });
+  }
+  next();
+});
 
 // ---------- Generated placeholder images (works offline, zero external calls) ----------
 app.get('/images/placeholder/:id.svg', (req, res) => {

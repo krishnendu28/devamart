@@ -10,18 +10,27 @@ function resolveDbPath() {
 }
 
 const DB_PATH = resolveDbPath();
-const DB_DIR = path.dirname(DB_PATH);
-try {
-  if (DB_PATH !== ':memory:' && !fs.existsSync(DB_DIR)) fs.mkdirSync(DB_DIR, { recursive: true });
-} catch (e) {
-  // Read-only filesystem (serverless) — the DB itself lives in /tmp.
-}
+let db = null;
 
-const db = new Database(DB_PATH);
-db.pragma('journal_mode = WAL');
-db.pragma('foreign_keys = ON');
+// The connection is opened lazily so a serverless cold start can restore the
+// latest backup from Vercel Blob first (see persist.js). Every route calls
+// db.prepare() inside a request handler, so the proxy always sees the restored
+// file — there are no module-level prepared statements to go stale.
+function open() {
+  if (db) return db;
 
-db.exec(`
+  try {
+    const dir = path.dirname(DB_PATH);
+    if (DB_PATH !== ':memory:' && !fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+  } catch (e) {
+    // Read-only filesystem (serverless) — the DB itself lives in /tmp.
+  }
+
+  const conn = new Database(DB_PATH);
+  conn.pragma('journal_mode = WAL');
+  conn.pragma('foreign_keys = ON');
+
+  conn.exec(`
 CREATE TABLE IF NOT EXISTS users (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   name TEXT NOT NULL,
@@ -180,33 +189,54 @@ CREATE TABLE IF NOT EXISTS daily_totals (
 );
 `);
 
-// Lightweight migration: kit checklist + instructions for older databases
-const productCols = db.prepare('PRAGMA table_info(products)').all().map((c) => c.name);
-if (!productCols.includes('checklist')) db.exec("ALTER TABLE products ADD COLUMN checklist TEXT DEFAULT '[]'");
-if (!productCols.includes('instructions')) db.exec("ALTER TABLE products ADD COLUMN instructions TEXT DEFAULT '[]'");
-if (!productCols.includes('images')) db.exec("ALTER TABLE products ADD COLUMN images TEXT DEFAULT '[]'");
-if (!productCols.includes('available')) db.exec('ALTER TABLE products ADD COLUMN available INTEGER DEFAULT 1');
-if (!productCols.includes('coming_soon')) db.exec('ALTER TABLE products ADD COLUMN coming_soon INTEGER DEFAULT 0');
+  // Lightweight migration: kit checklist + instructions for older databases
+  const productCols = conn.prepare('PRAGMA table_info(products)').all().map((c) => c.name);
+  if (!productCols.includes('checklist')) conn.exec("ALTER TABLE products ADD COLUMN checklist TEXT DEFAULT '[]'");
+  if (!productCols.includes('instructions')) conn.exec("ALTER TABLE products ADD COLUMN instructions TEXT DEFAULT '[]'");
+  if (!productCols.includes('images')) conn.exec("ALTER TABLE products ADD COLUMN images TEXT DEFAULT '[]'");
+  if (!productCols.includes('available')) conn.exec('ALTER TABLE products ADD COLUMN available INTEGER DEFAULT 1');
+  if (!productCols.includes('coming_soon')) conn.exec('ALTER TABLE products ADD COLUMN coming_soon INTEGER DEFAULT 0');
 
-// Migration: customer profile fields used by the admin Customers list
-const userCols = db.prepare('PRAGMA table_info(users)').all().map((c) => c.name);
-if (!userCols.includes('city')) db.exec('ALTER TABLE users ADD COLUMN city TEXT');
-if (!userCols.includes('last_login_at')) db.exec('ALTER TABLE users ADD COLUMN last_login_at TEXT');
-if (!userCols.includes('last_login_ip')) db.exec('ALTER TABLE users ADD COLUMN last_login_ip TEXT');
-if (!userCols.includes('login_count')) db.exec('ALTER TABLE users ADD COLUMN login_count INTEGER DEFAULT 0');
+  // Migration: customer profile fields used by the admin Customers list
+  const userCols = conn.prepare('PRAGMA table_info(users)').all().map((c) => c.name);
+  if (!userCols.includes('city')) conn.exec('ALTER TABLE users ADD COLUMN city TEXT');
+  if (!userCols.includes('last_login_at')) conn.exec('ALTER TABLE users ADD COLUMN last_login_at TEXT');
+  if (!userCols.includes('last_login_ip')) conn.exec('ALTER TABLE users ADD COLUMN last_login_ip TEXT');
+  if (!userCols.includes('login_count')) conn.exec('ALTER TABLE users ADD COLUMN login_count INTEGER DEFAULT 0');
 
-// Case-insensitive e-mail lookups (signup/login) even for legacy rows.
-try {
-  db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_users_email_lower ON users(lower(email))');
-} catch (e) {
-  // A legacy database may already contain duplicate addresses; normalisation
-  // in the auth routes still protects new accounts.
+  // Case-insensitive e-mail lookups (signup/login) even for legacy rows.
+  try {
+    conn.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_users_email_lower ON users(lower(email))');
+  } catch (e) {
+    // A legacy database may already contain duplicate addresses; normalisation
+    // in the auth routes still protects new accounts.
+  }
+
+  // Migration: customer note on orders + read flag on contact messages
+  const orderCols = conn.prepare('PRAGMA table_info(orders)').all().map((c) => c.name);
+  if (!orderCols.includes('note')) conn.exec("ALTER TABLE orders ADD COLUMN note TEXT DEFAULT ''");
+  const msgCols = conn.prepare('PRAGMA table_info(contact_messages)').all().map((c) => c.name);
+  if (!msgCols.includes('is_read')) conn.exec('ALTER TABLE contact_messages ADD COLUMN is_read INTEGER DEFAULT 0');
+
+  db = conn;
+  return db;
 }
 
-// Migration: customer note on orders + read flag on contact messages
-const orderCols = db.prepare('PRAGMA table_info(orders)').all().map((c) => c.name);
-if (!orderCols.includes('note')) db.exec("ALTER TABLE orders ADD COLUMN note TEXT DEFAULT ''");
-const msgCols = db.prepare('PRAGMA table_info(contact_messages)').all().map((c) => c.name);
-if (!msgCols.includes('is_read')) db.exec("ALTER TABLE contact_messages ADD COLUMN is_read INTEGER DEFAULT 0");
+const target = {
+  DB_PATH,
+  isOpen: () => !!db,
+  open,
+};
 
-module.exports = db;
+module.exports = new Proxy(target, {
+  get(t, prop) {
+    if (prop in t) return t[prop];
+    const conn = open();
+    const value = conn[prop];
+    return typeof value === 'function' ? value.bind(conn) : value;
+  },
+  set(t, prop, value) {
+    open()[prop] = value;
+    return true;
+  },
+});
