@@ -97,8 +97,7 @@ export default function Orders() {
         </select>
         <select value={payFilter} onChange={e => setPayFilter(e.target.value)}>
           <option value="">All payments</option>
-          <option value="cod">COD</option>
-          <option value="online">Online</option>
+                    <option value="online">Online</option>
         </select>
         <b className="muted">{filtered.length} order{filtered.length !== 1 ? 's' : ''}</b>
         {scope === 'history' && <b className="muted">· Sales {money(historyRevenue)}</b>}
@@ -129,7 +128,7 @@ export default function Orders() {
                       </div>
                     </td>
                     <td>
-                      <span className={`pill ${o.payment_status === 'paid' ? 'paid' : 'pending'}`}>{o.payment_method === 'cod' ? 'COD' : 'UPI'}</span>
+                      <span className={`pill ${o.payment_status === 'paid' ? 'paid' : 'pending'}`}>UPI</span>
                       <div className="muted" style={{ fontSize: '.72rem' }}>{o.payment_status === 'paid' ? 'Paid' : o.payment_status === 'refund_pending' ? 'Refund pending' : 'Pending'}</div>
                     </td>
                     <td><span className={`pill ${cls}`}>{label}</span></td>
@@ -179,7 +178,7 @@ export default function Orders() {
 
             <div className="field"><label>Payment &amp; status</label>
               <div style={{ fontSize: '.86rem', display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
-                <span className={`pill ${selected.payment_method === 'cod' ? 'placed' : 'packed'}`}>{selected.payment_method === 'cod' ? 'Cash on Delivery' : 'Online UPI'}</span>
+                <span className="pill packed">Online UPI</span>
                 <span className={`pill ${selected.payment_status === 'paid' ? 'paid' : 'pending'}`}>{selected.payment_status === 'paid' ? 'Paid' : selected.payment_status === 'refund_pending' ? 'Refund pending' : 'Payment pending'}</span>
               </div>
               <div style={{ marginTop: 8, maxWidth: 260 }}>
@@ -202,7 +201,7 @@ export default function Orders() {
                 <span>Subtotal</span><b>{money(selected.subtotal)}</b>
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                <span>Shipping</span><b>{selected.shipping === 0 ? 'FREE' : money(selected.shipping)}</b>
+                <span>Delivery Fee</span><b>{money(selected.shipping)}</b>
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '1.1rem', color: 'var(--red-dark)', borderTop: '1px solid var(--line)', marginTop: 6, paddingTop: 8 }}>
                 <b>Total</b><b>{money(selected.total)}</b>
@@ -210,10 +209,7 @@ export default function Orders() {
             </div>
 
             <div className="row" style={{ gap: 10 }}>
-              {selected.payment_method === 'cod' && selected.payment_status !== 'paid' && (
-                <button className="btn gold" onClick={() => markPaid(selected.id)}>Mark COD collected</button>
-              )}
-              <button className="btn ghost" onClick={() => { setSelected(null); window.open(`/api/orders/track/${selected.order_no}`, '_blank'); }}>🔗 Tracking link</button>
+              <span className="muted small">Online prepaid order — payment status updates automatically.</span>
             </div>
             <div className="muted small" style={{ marginTop: 12 }}>Placed {time(selected.placed_at)} · Last updated {time(selected.updated_at)}</div>
           </div>

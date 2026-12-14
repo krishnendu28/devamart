@@ -9,7 +9,6 @@ const NAV = [
   { to: '/', label: 'Explore', icon: 'compass', end: true },
   { to: '/shop', label: 'Shop All', icon: 'bag' },
   { to: '/favorites', label: 'My Favorites', icon: 'heart' },
-  { to: '/track', label: 'Track Order', icon: 'truck' },
   { divider: true },
   { to: '/about', label: 'About Us', icon: 'lamp' },
   { to: '/contact', label: 'Contact Us', icon: 'mail' },
@@ -17,7 +16,7 @@ const NAV = [
   { to: '/privacy', label: 'Privacy Policy', icon: 'lock' },
 ];
 
-const TRUST = ['Authentic Puja Kits', 'Verified Rudraksha', 'Free delivery above ₹499', 'COD & UPI', 'Live tracking', 'Easy returns & replacement'];
+const TRUST = ['Authentic Puja Kits', 'Verified Rudraksha', 'Transparent delivery fee', 'Secure UPI', 'Online prepaid only', 'Returns & refunds as per policy'];
 
 export default function Navbar() {
   const [open, setOpen] = useState(false);
@@ -82,7 +81,7 @@ export default function Navbar() {
               <NavLink to="/" end className={({ isActive }) => (isActive ? 'active' : '')}>Home</NavLink>
               <NavLink to="/shop" className={({ isActive }) => (isActive ? 'active' : '')}>Shop</NavLink>
               <NavLink to="/favorites" className={({ isActive }) => (isActive ? 'active' : '')}>Favorites</NavLink>
-              <NavLink to="/track" className={({ isActive }) => (isActive ? 'active' : '')}>Track</NavLink>
+              
               <NavLink to="/about" className={({ isActive }) => (isActive ? 'active' : '')}>About</NavLink>
             </nav>
 
@@ -119,7 +118,7 @@ export default function Navbar() {
                         </div>
                         <Link to="/orders" onClick={() => setMenu(false)}><Icon name="box" size={18} /> My Orders</Link>
                         <Link to="/favorites" onClick={() => setMenu(false)}><Icon name="heart" size={18} /> Favorites</Link>
-                        <Link to="/track" onClick={() => setMenu(false)}><Icon name="truck" size={18} /> Track Order</Link>
+                        
                         <button className="danger" onClick={() => { logout(); setMenu(false); navigate('/'); }}><Icon name="logout" size={18} /> Logout</button>
                       </div>
                     </>
@@ -159,7 +158,7 @@ export default function Navbar() {
         <div className="drawer-head">
           <div className="logo"><img src="/logo.jpeg" alt="DevaMart" /></div>
           <h3>{user ? `Namaste, ${user.name.split(' ')[0]}` : 'Welcome to DevaMart'}</h3>
-          <p>{user ? user.email : 'Login to shop & track your orders'}</p>
+          <p>{user ? user.email : 'Login to shop and manage orders'}</p>
         </div>
         <nav>
           {NAV.map((item, i) => {

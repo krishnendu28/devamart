@@ -68,7 +68,7 @@ export default function TrackOrder() {
 
   return (
     <div className="container page">
-      <Seo title="Track Order" description="Track your DevaMart order live — packed, shipped, on the way and delivered." path="/track" />
+      <Seo title="Track Order" description="Review DevaMart order status and delivery updates." path="/track" />
       <div className="section-title"><h1>Track Your Order</h1><span className="sub">Live status: Packed → Ready for Dispatch → Shipped → On The Way → Delivered</span></div>
       <div className="track-wrap">
         <div className="prose" style={{ padding: 20 }}>
@@ -90,7 +90,7 @@ export default function TrackOrder() {
                 </div>
                 <div>
                   <div className="small muted">Payment</div>
-                  <b>{data.payment_method === 'cod' ? 'Cash on Delivery' : 'Online UPI'} · {data.payment_status === 'paid' ? 'Paid' : data.payment_status === 'refund_pending' ? 'Refund pending' : 'Pending'}</b>
+                  <b>Online UPI · {data.payment_status === 'paid' ? 'Paid' : data.payment_status === 'refund_pending' ? 'Refund pending' : 'Pending'}</b>
                 </div>
                 <div>
                   <div className="small muted">Amount</div>

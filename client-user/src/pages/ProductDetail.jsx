@@ -92,7 +92,7 @@ export default function ProductDetail() {
     <div className="container page">
       <Seo
         title={product.name}
-        description={(product.description || '').slice(0, 158) || `Buy ${product.name} online at DevaMart with authentic quality, COD & UPI and fast delivery across India.`}
+        description={(product.description || '').slice(0, 158) || `Buy ${product.name} online at DevaMart with authentic quality, secure UPI and fast delivery across India.`}
         path={`/product/${product.id}`}
         image={(product.images && product.images[0]) || product.image}
         jsonLd={productJsonLd(product)}
@@ -132,7 +132,7 @@ export default function ProductDetail() {
             {off > 0 && <span className="mrp" style={{ textDecoration: 'line-through', color: 'var(--muted)' }}>{money(product.mrp)}</span>}
             {off > 0 && <span className="off" style={{ color: 'var(--green)', fontWeight: 700 }}>{off}% OFF</span>}
           </div>
-          <span className="muted small" style={{ display: 'block', marginBottom: 12 }}>+ free delivery on orders above ₹499 · COD &amp; UPI available</span>
+          <span className="muted small" style={{ display: 'block', marginBottom: 12 }}>+ clear delivery fee shown at checkout · secure online UPI</span>
           <p className="desc">{product.description}</p>
           {isKit && (
             <>
@@ -214,7 +214,7 @@ export default function ProductDetail() {
           <div className="chips mt-2">
             <span className="chip"><Icon name="check" size={13} /> Genuine &amp; fresh</span>
             <span className="chip"><Icon name="box" size={13} /> Ships in 24–48 hrs</span>
-            <span className="chip"><Icon name="refresh" size={13} /> Easy replacement</span>
+            <span className="chip"><Icon name="refresh" size={13} /> Returns as per policy</span>
             <span className="chip"><Icon name="lock" size={13} /> Secure payment</span>
           </div>
         </div>

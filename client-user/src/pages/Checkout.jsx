@@ -1,4 +1,4 @@
-﻿import { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api, money } from '../api';
 import { useCart } from '../context/CartContext';
@@ -131,7 +131,7 @@ export default function Checkout() {
 
   return (
     <div className="container page" style={{ maxWidth: 980 }}>
-      <Seo title="Checkout" description="Secure checkout at DevaMart â€” saved addresses and online UPI payment." path="/checkout" noindex />
+      <Seo title="Checkout" description="Secure checkout at DevaMart — saved addresses and online UPI payment." path="/checkout" noindex />
       <div className="section-title"><h1>Checkout</h1></div>
       <div className="cart-layout">
         <div className="prose" style={{ padding: 22 }}>
@@ -142,9 +142,9 @@ export default function Checkout() {
                 {saved.map(a => (
                   <div key={a.id} className={`saved-card ${selectedId === a.id ? 'on' : ''}`}>
                     <button type="button" className="saved-pick" onClick={() => useSaved(a)}>
-                      <b>{a.label || 'Home'} Â· {a.name}</b>
+                      <b>{a.label || 'Home'} · {a.name}</b>
                       <span>{a.line}{a.line2 ? `, ${a.line2}` : ''}</span>
-                      <span>{a.city}, {a.state} â€” {a.pincode}</span>
+                      <span>{a.city}, {a.state} — {a.pincode}</span>
                       <span className="small muted">{a.phone}</span>
                     </button>
                     <button type="button" className="saved-del" title="Delete address" onClick={() => removeSaved(a)}>âœ•</button>
@@ -160,7 +160,7 @@ export default function Checkout() {
             <div className="field"><label>Mobile Number</label><input value={address.phone} onChange={e => set('phone', e.target.value)} placeholder="10-digit mobile" inputMode="numeric" maxLength={10} autoComplete="tel" /></div>
           </div>
           <div className="field"><label>Address line 1 <span className="small muted">(house / flat, street, area)</span></label><input value={address.line} onChange={e => set('line', e.target.value)} placeholder="Flat 12, Temple Street, Near Shani Mandir" autoComplete="address-line1" /></div>
-          <div className="field"><label>Address line 2 <span className="small muted">(optional â€” landmark, apartment, floor)</span></label><input value={address.line2} onChange={e => set('line2', e.target.value)} placeholder="Near Ganesh Temple, 2nd floor" autoComplete="address-line2" /></div>
+          <div className="field"><label>Address line 2 <span className="small muted">(optional — landmark, apartment, floor)</span></label><input value={address.line2} onChange={e => set('line2', e.target.value)} placeholder="Near Ganesh Temple, 2nd floor" autoComplete="address-line2" /></div>
           <div className="field-row">
             <div className="field">
               <label>City</label>
@@ -195,9 +195,9 @@ export default function Checkout() {
               onChange={e => setNote(e.target.value)}
               rows={3}
               maxLength={500}
-              placeholder="Delivery instructions, preferred delivery time, gift note or anything the store should knowâ€¦"
+              placeholder="Delivery instructions, preferred delivery time, gift note or anything the store should know…"
             />
-            <div className="small muted" style={{ marginTop: 4, fontSize: '.76rem' }}>{note.length}/500 â€” our team reads every message before dispatching.</div>
+            <div className="small muted" style={{ marginTop: 4, fontSize: '.76rem' }}>{note.length}/500 — our team reads every message before dispatching.</div>
           </div>
         </div>
 
@@ -205,7 +205,7 @@ export default function Checkout() {
           <h3 style={{ color: 'var(--red-dark)', marginBottom: 6 }}>Your Order</h3>
           {cart.items.map(it => (
             <div className="row sub" key={it.id} style={{ justifyContent: 'space-between', fontSize: '.85rem' }}>
-              <span>{it.qty} Ã— {it.name.slice(0, 26)}{it.name.length > 26 ? 'â€¦' : ''}</span>
+              <span>{it.qty} × {it.name.slice(0, 26)}{it.name.length > 26 ? '…' : ''}</span>
               <span>{money(it.line_total)}</span>
             </div>
           ))}
@@ -214,7 +214,7 @@ export default function Checkout() {
           <div className="row total"><span>Total to Pay</span><span>{money(grand)}</span></div>
           {err && <div className="alert err">{err}</div>}
           <button className="btn block mt" disabled={placing} onClick={placeOrder}>
-            {placing ? <><span className="spinner" /> Placing orderâ€¦</> : `Place Order Â· ${money(grand)}`}
+            {placing ? <><span className="spinner" /> Placing order…</> : `Place Order · ${money(grand)}`}
           </button>
           <div className="small muted center mt" style={{ fontSize: '.78rem' }}><Icon name="lock" size={13} /> Your payment details are secured. Address is used only for delivery.</div>
         </aside>

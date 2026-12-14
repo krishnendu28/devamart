@@ -51,7 +51,7 @@ export default function Orders() {
 
   return (
     <div className="container page">
-      <Seo title="My Orders" description="Track every DevaMart order with live status updates." path="/orders" noindex />
+      <Seo title="My Orders" description="Review your DevaMart orders and statuses." path="/orders" noindex />
       <div className="section-title"><h1>My Orders</h1><span className="sub">{orders.length} order{orders.length !== 1 ? 's' : ''} · live updates enabled</span></div>
       {loading ? (
         <div className="loading">Loading orders…</div>
@@ -75,7 +75,7 @@ export default function Orders() {
                 </div>
                 <div className="row wrap">
                   <span className={`pill ${cls}`}>{label}</span>
-                  <span className={`pill ${refund ? 'pending' : o.payment_status === 'paid' ? 'paid' : 'pending'}`}>{o.payment_method === 'cod' ? 'COD' : 'Online'} · {o.payment_status === 'paid' ? 'Paid' : refund ? 'Refund pending' : o.payment_method === 'cod' ? 'Pay on delivery' : 'Pending'}</span>
+                  <span className={`pill ${refund ? 'pending' : o.payment_status === 'paid' ? 'paid' : 'pending'}`}>Online · {o.payment_status === 'paid' ? 'Paid' : refund ? 'Refund pending' : 'Pending'}</span>
                 </div>
               </div>
               <div className="row between wrap">
@@ -91,7 +91,7 @@ export default function Orders() {
                       {cancelling === o.id ? 'Cancelling…' : 'Cancel'}
                     </button>
                   )}
-                  <Link to={`/track?order=${o.order_no}`} className="btn ghost sm">Track</Link>
+                  
                 </div>
               </div>
             </div>

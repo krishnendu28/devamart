@@ -1,4 +1,4 @@
-﻿/*
+/*
  * DevaMart end-to-end API smoke test.
  * Boots the server on a test port, exercises every endpoint (REST + Socket.io),
  * then shuts down.  Run:  node test-api.js
@@ -223,6 +223,10 @@ async function main() {
   ok('customer note saved on order', codOrder.data.order.note === 'Please deliver after 6 PM', codOrder.data.order);
   ok('order created with ready-for-dispatch status flow', codOrder.data.order.status === 'placed');
   ok('transparent delivery fee (no free threshold)', codOrder.data.order.shipping === 49);
+  const codRejected = await req('POST', '/api/orders', { token: userToken, body: { address, paymentMethod: 'cod' } });
+  ok('COD rejected by server', codRejected.status === 400 && /not available/i.test(codRejected.data.error || ''), codRejected.data);
+  const trackingOff = await req('GET', `/api/orders/track/${codOrder.data.order.order_no}`);
+  ok('tracking route disabled by flag', trackingOff.status === 404, trackingOff.data);
 
   const emptyCartOrder = await req('POST', '/api/orders', { token: userToken, body: { address, paymentMethod: 'online' } });
   ok('order with empty cart -> 400', emptyCartOrder.status === 400);
@@ -307,7 +311,7 @@ async function main() {
   const stats = await req('GET', '/api/admin/stats', { token: adminToken });
   ok('GET /api/admin/stats', stats.status === 200 && stats.data.total_orders >= 2 && stats.data.total_products === 70, stats.data && { orders: stats.data.total_orders, products: stats.data.total_products });
   ok('stats has revenue + cod outstanding + trend', typeof stats.data.revenue_today === 'number' && typeof stats.data.cod_outstanding === 'number' && Array.isArray(stats.data.trend));
-  ok('stats daily revenue counts COD too', stats.data.revenue_today >= stats.data.paid_today, { revenue_today: stats.data.revenue_today, paid_today: stats.data.paid_today });
+  ok('stats daily revenue includes all non-cancelled orders', stats.data.revenue_today >= stats.data.paid_today, { revenue_today: stats.data.revenue_today, paid_today: stats.data.paid_today });
   ok('stats monthly revenue present', typeof stats.data.revenue_month === 'number' && stats.data.revenue_month >= stats.data.revenue_today, stats.data.revenue_month);
   ok('stats monthly orders + unread messages present', typeof stats.data.month_orders === 'number' && typeof stats.data.unread_messages === 'number');
   ok('stats by_status includes ready', typeof stats.data.by_status.ready === 'number', stats.data.by_status);
@@ -425,7 +429,7 @@ async function main() {
   const chat1 = await req('POST', '/api/chat', { body: { message: 'What is in the Lakshmi puja kit?' } });
   ok('chat answers puja-kit intent', chat1.status === 200 && chat1.data.intent === 'puja_kit' && chat1.data.reply.includes('899'), chat1.data);
   const chat3 = await req('POST', '/api/chat', { body: { message: 'do you offer cash on delivery' } });
-  ok('chat answers payment/COD intent', chat3.status === 200 && chat3.data.intent === 'payment');
+  ok('chat answers no-COD payment intent', chat3.status === 200 && chat3.data.intent === 'payment');
   const chat4 = await req('POST', '/api/chat', { body: { message: 'xyzzy nonsense question' } });
   ok('chat fallback for unknown', chat4.status === 200 && chat4.data.intent === 'fallback');
   const chatBad = await req('POST', '/api/chat', { body: { message: '' } });

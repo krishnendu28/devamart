@@ -31,7 +31,7 @@ export default function Footer() {
             <Link to="/shop?category=idols">Bigraha / Idols</Link>
             <Link to="/shop?category=rudraksha">Rudraksha &amp; Malas</Link>
             <Link to="/shop?category=healing-crystals">Healing Crystals</Link>
-            <Link to="/shop?category=decor-furniture">Décor &amp; Furniture</Link>
+            <Link to="/shop?category=decor-furniture">DÃ©cor &amp; Furniture</Link>
           </div>
           <div>
             <h4>Company</h4>
@@ -39,15 +39,14 @@ export default function Footer() {
             <Link to="/contact">Contact Us</Link>
             <Link to="/terms">Terms &amp; Conditions</Link>
             <Link to="/privacy">Privacy Policy</Link>
-            <Link to="/track">Track Order</Link>
-          </div>
+                      </div>
           <div>
             <h4>Help</h4>
             <p><a href="tel:+919038150556"><Icon name="phone" size={15} /> +91 90381 50556</a></p>
             <p><Icon name="mail" size={15} /> support@devamart.in</p>
             <p><Icon name="clock" size={15} /> 9 AM – 8 PM IST</p>
             <div className="pay-chips">
-              <span>UPI</span><span>GPay</span><span>PhonePe</span><span>Paytm</span><span>COD</span>
+              <span>UPI</span><span>GPay</span><span>PhonePe</span><span>Paytm</span>
             </div>
           </div>
         </div>

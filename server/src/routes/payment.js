@@ -109,7 +109,7 @@ router.post('/:orderId/complete', requireAuth('user'), (req, res) => {
   const order = db.prepare('SELECT * FROM orders WHERE id=? AND user_id=?').get(req.params.orderId, req.user.id);
   if (!order) return res.status(404).json({ error: 'Order not found' });
   if (order.status === 'cancelled') return res.status(400).json({ error: 'This order was cancelled' });
-  if (order.payment_method !== 'online') return res.status(400).json({ error: 'This order is Cash on Delivery' });
+  if (order.payment_method !== 'online') return res.status(400).json({ error: 'This order does not use online payment' });
   if (order.payment_status === 'paid') return res.status(400).json({ error: 'Order already paid' });
 
   const tx = `TXN${Date.now()}${Math.floor(1000 + Math.random() * 9000)}`;

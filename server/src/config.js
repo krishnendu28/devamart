@@ -1,4 +1,4 @@
-﻿const bool = (v, def = false) => {
+const bool = (v, def = false) => {
   if (v == null || v === '') return def;
   const s = String(v).trim().toLowerCase();
   if (['1', 'true', 'yes', 'on'].includes(s)) return true;

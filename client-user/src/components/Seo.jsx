@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 
 export const SITE_URL = 'https://devamart-shop.vercel.app';
 const DEFAULT_TITLE = 'DevaMart — Authentic Puja Kits, Idols, Rudraksha & Healing Crystals';
-const DEFAULT_DESC = 'Shop authentic puja samagri kits, idols, rudraksha malas, yantras and healing crystals at DevaMart. Free delivery above ₹499, COD & UPI, live order tracking across India.';
+const DEFAULT_DESC = 'Shop authentic puja samagri kits, idols, rudraksha malas, yantras and healing crystals at DevaMart. Transparent delivery fees and secure online UPI payments across India.';
 
 function setMeta(attr, key, content) {
   if (!content) return;

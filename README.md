@@ -5,7 +5,7 @@ A complete, production-ready spiritual store inspired by your PoojaBox app, with
 
 | App | URL (local) | Purpose |
 |-----|-------------|---------|
-| 🛍️ User Store | http://localhost:5173 | Explore, shop, cart, checkout (COD/UPI), order tracking, chatbot |
+| 🛍️ User Store | http://localhost:5173 | Explore, shop, cart, checkout (online UPI), orders, chatbot |
 | 🛕 Admin Panel | http://localhost:5174 | Live dashboard, orders & status, product/category management, customers |
 | ⚙️ API Server | http://localhost:4000 | REST + Socket.io + SQLite database |
 
@@ -20,11 +20,11 @@ A complete, production-ready spiritual store inspired by your PoojaBox app, with
   Puja Samagri & Kits (20+ kits), Bigraha/Idols (15), Rudraksha & Malas (15), Healing Crystals (10), Décor & Furniture (10)
 - **Puja Kits** — researched item checklists + instructions (in descriptions), not random boxes
 - **Cart & Checkout** — full delivery address with PIN validation, free shipping above ₹499
-- **Payments** — Cash on Delivery **and** Online (Google Pay / PhonePe / Paytm / UPI simulation UI, pluggable to a live gateway)
+- **Payments** — secure online prepaid only (Google Pay / PhonePe / Paytm / UPI; live gateway pluggable via Razorpay)
 - **Order Tracking** — public tracking page with timeline: Packed → Shipped → On The Way → Delivered (live via Socket.io)
-- **Chatbot "Devam"** — in-built knowledge base answers questions on kits, prices, rudraksha authenticity, COD/UPI, returns, tracking, contact & more
+- **Chatbot "Devam"** — in-built knowledge base answers questions on kits, prices, rudraksha authenticity, online payments, returns/refunds and contact
 - **Admin live sync** — new order / status change / product change push to the dashboard instantly via WebSocket
-- **Admin analytics** — today's revenue, total sales, COD outstanding, orders by status, 7-day revenue trend, products per category
+- **Admin analytics** — today's revenue, received payments, orders by status, 7-day revenue trend, products per category
 - **Placeholders** — every product gets a branded auto-generated SVG image (works offline); admin can set a real image URL anytime
 
 ## 🔑 Default logins
@@ -57,7 +57,7 @@ cd server
 npm test
 ```
 Boots the API on :4100 with a throwaway database and verifies **85 checks**
-(auth, role boundaries, cart, COD & online orders, payment simulation, status flow,
+(auth, role boundaries, cart, online-only orders, payment simulation, status flow,
 admin CRUD, live sockets, chatbot, content pages).
 
 ## 🔌 API map
@@ -69,7 +69,7 @@ admin CRUD, live sockets, chatbot, content pages).
 | GET | `/api/auth/me` | user + admin (by role) |
 | GET | `/api/products?category=&q=&sort=&featured=` / `GET /api/products/:id` · `GET /api/categories` | public |
 | GET/POST/PATCH/DELETE | `/api/cart` | user |
-| POST | `/api/orders` (COD or online) · `GET /api/orders` · `GET /api/orders/:id` | user |
+| POST | `/api/orders` (online only) · `GET /api/orders` · `GET /api/orders/:id` | user |
 | GET | `/api/orders/track/:orderNo` | public |
 | POST | `/api/payment/init` · `POST /api/payment/:orderId/complete` | user |
 | GET | `/api/admin/stats` · `/api/admin/orders` | admin |

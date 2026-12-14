@@ -1,4 +1,4 @@
-﻿export const flags = {
+export const flags = {
   orderTracking: String(import.meta.env.VITE_FEATURE_ORDER_TRACKING || 'false').toLowerCase() === 'true',
   cod: String(import.meta.env.VITE_FEATURE_COD || 'false').toLowerCase() === 'true',
   freeDelivery: String(import.meta.env.VITE_FEATURE_FREE_DELIVERY || 'false').toLowerCase() === 'true',

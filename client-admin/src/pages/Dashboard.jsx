@@ -48,14 +48,13 @@ export default function Dashboard() {
     { lbl: 'Revenue This Month', val: money(stats.revenue_month), ic: 'gem', cls: 'gold', tip: 'Locked figure for this month. Recalculated only when an order is placed or updated.' },
     { lbl: 'Total Income (All Time)', val: money(stats.total_revenue), ic: 'landmark', cls: 'purple', tip: 'Value of every order ever placed' },
     { lbl: 'Received (All Time)', val: money(stats.total_sales), ic: 'banknote', cls: 'green', tip: 'Payments actually received' },
-    { lbl: 'Total Orders', val: stats.total_orders, ic: 'cart', cls: 'blue', tip: 'Including COD & online' },
+    { lbl: 'Total Orders', val: stats.total_orders, ic: 'cart', cls: 'blue', tip: 'Online prepaid orders' },
   ];
 
   const cards2 = [
     { lbl: "Today's Orders", val: stats.today_orders, ic: 'clock' },
     { lbl: 'Orders This Month', val: stats.month_orders, ic: 'box' },
     { lbl: 'Pending Orders', val: stats.pending_orders, ic: 'activity' },
-    { lbl: 'COD Outstanding', val: money(stats.cod_outstanding), ic: 'banknote' },
     { lbl: 'Customers', val: stats.total_users, ic: 'user' },
   ];
 
@@ -67,7 +66,7 @@ export default function Dashboard() {
           <b>Realtime order value:</b>
           {live ? (
             <> Order <b className="ono">#{live.order.order_no}</b> from <b>{live.order.customer_name}</b> — <b className="amt">{money(live.order.total)}</b>
-              <span className="muted" style={{ fontSize: '.78rem' }}> · {live.order.payment_method === 'cod' ? 'COD' : 'UPI'} · {time(live.order.placed_at)}</span></>
+              <span className="muted" style={{ fontSize: '.78rem' }}> · UPI · {time(live.order.placed_at)}</span></>
           ) : (
             <> Live feed connects automatically — new orders &amp; payment confirmations appear here instantly.</>
           )}
@@ -124,7 +123,6 @@ export default function Dashboard() {
             ))}
           </div>
           <div className="stat-row two" style={{ marginTop: 12 }}>
-            <div className="stat"><b>{stats.cod_orders}</b><span>COD orders</span></div>
             <div className="stat"><b>{stats.online_orders}</b><span>Online orders</span></div>
           </div>
         </div>
@@ -162,7 +160,7 @@ export default function Dashboard() {
                         </div>
                       </td>
                       <td>
-                        <span className={`pill ${o.payment_status === 'paid' ? 'paid' : 'pending'}`}>{o.payment_method === 'cod' ? 'COD' : 'UPI'}</span>
+                        <span className={`pill ${o.payment_status === 'paid' ? 'paid' : 'pending'}`}>UPI</span>
                         <div className="muted" style={{ fontSize: '.72rem' }}>{o.payment_status === 'paid' ? 'Paid' : o.payment_status === 'refund_pending' ? 'Refund pending' : 'Pending'}</div>
                       </td>
                       <td><span className={`pill ${cls}`}>{label}</span></td>

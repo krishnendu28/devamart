@@ -13,7 +13,7 @@ const { orderView, restockOrder } = require('./orders');
 
 // ---------- Dashboard ----------
 router.get('/stats', (req, res) => {
-  // Revenue counts every non-cancelled order (COD included), based on when it was placed.
+  // Revenue counts every non-cancelled online order, based on when it was placed.
   const revenueToday = db.prepare(`
     SELECT COALESCE(SUM(total),0) AS v FROM orders
     WHERE date(placed_at) = date('now') AND status != 'cancelled'

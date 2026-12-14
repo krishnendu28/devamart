@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * DevaMart Beta Test - end-to-end journey against a running deployment.
- * Covers: catalog, auth, cart, checkout (COD + note), online payment (UPI app),
+ * Covers: catalog, auth, cart, checkout (online + note), payment (UPI app),
  * order tracking (incl. Ready for Dispatch), admin dashboard/stats/orders,
  * status updates, contact-message inbox and authz boundaries.
  *
@@ -107,24 +107,21 @@ async function req(path, { method = 'GET', token = '', body, status = 200 } = {}
   r = await req('/api/cart', { method: 'POST', token: userTok, body: { productId: 999999, qty: 1 } });
   check('add unknown product -> 404', r.status === 404);
 
-  // --- COD order with note -------------------------------------------------
-  console.log('Order: COD + note');
+  // --- Online order with note ----------------------------------------------
+  console.log('Order: online + note');
   r = await req('/api/orders', {
     method: 'POST', token: userTok,
-    body: { address: { name: 'Beta Tester', phone: '9038150556', line: '1 Shivaji Nagar', city: 'Kolkata', state: 'WB', pincode: '700001' }, paymentMethod: 'cod', note: 'Beta test note – please pack carefully.' },
+    body: { address: { name: 'Beta Tester', phone: '9038150556', line: '1 Shivaji Nagar', city: 'Kolkata', state: 'WB', pincode: '700001' }, paymentMethod: 'online', upiApp: 'gpay', note: 'Beta test note – please pack carefully.' },
   });
-  check('place COD order', (r.status === 200 || r.status === 201) && !!r.json?.order?.order_no, `${r.status} ${JSON.stringify(r.json || {}).slice(0, 80)}`);
+  check('place online order', (r.status === 200 || r.status === 201) && !!r.json?.order?.order_no, `${r.status} ${JSON.stringify(r.json || {}).slice(0, 80)}`);
   orderNo = r.json?.order?.order_no || '';
   orderId = r.json?.order?.id;
-  check('COD payment pending', r.json?.order?.payment_status === 'pending');
+  check('online payment pending', r.json?.order?.payment_status === 'pending');
   check('customer note saved', r.json?.order?.note === 'Beta test note – please pack carefully.', r.json?.order?.note);
   r = await req(`/api/orders/${orderId}`, { token: userTok });
   check('fetch my order', r.status === 200 && r.json?.order_no === orderNo);
   r = await req(`/api/orders/track/${orderNo}`);
-  check('public track endpoint', r.status === 200 && r.json?.status === 'placed', `${r.status} ${JSON.stringify(r.json || {}).slice(0, 60)}`);
-  const labels = (r.json?.progress || []).map(p => p.label || p.status).join(' ');
-  check('track progress shows ready step', (r.json?.progress || []).length === 6, `len=${(r.json?.progress || []).length}`);
-  check('track labels include Ready for Dispatch', labels.toLowerCase().includes('ready for dispatch'));
+  check('public track endpoint disabled by flag', r.status === 404, `${r.status} ${JSON.stringify(r.json || {}).slice(0, 60)}`);
   r = await req('/api/orders', { token: userTok });
   check('my orders list has 1 order', (r.json || []).length === 1);
 
@@ -149,7 +146,7 @@ async function req(path, { method = 'GET', token = '', body, status = 200 } = {}
   check('order marked paid', paidOrder && paidOrder.payment_status === 'paid', JSON.stringify(paidOrder || {}).slice(0, 60));
   r = await req(`/api/payment/gateway`);
   check('payment gateway meta', r.status === 200 && !!r.json?.mode);
-  r = await req('/api/orders', { method: 'POST', token: userTok, body: { address: { name: 'X', phone: '1', line: '', city: '', state: '', pincode: '' }, paymentMethod: 'cod' } });
+  r = await req('/api/orders', { method: 'POST', token: userTok, body: { address: { name: 'X', phone: '1', line: '', city: '', state: '', pincode: '' }, paymentMethod: 'online' } });
   check('incomplete address -> 400', r.status === 400);
 
   // --- Contact message -----------------------------------------------------
@@ -168,7 +165,7 @@ async function req(path, { method = 'GET', token = '', body, status = 200 } = {}
   const st = r.json || {};
   check('stats has revenue_today', typeof st.revenue_today === 'number');
   check('stats has revenue_month', typeof st.revenue_month === 'number');
-  check('stats has cod_today', typeof st.cod_today === 'number');
+  check('stats has paid/revenue fields', typeof st.paid_today === 'number' && typeof st.revenue_today === 'number');
   check('stats by_status includes ready', Object.keys(st.by_status || {}).includes('ready'), Object.keys(st.by_status || {}).join(','));
   check('stats has month_orders + unread_messages', typeof st.month_orders === 'number' && typeof st.unread_messages === 'number');
   r = await req('/api/admin/orders?status=ready', { token: adminTok });
@@ -176,14 +173,12 @@ async function req(path, { method = 'GET', token = '', body, status = 200 } = {}
   r = await req('/api/admin/orders?q=' + encodeURIComponent('Beta Tester'), { token: adminTok });
   check('admin search by customer name', r.status === 200 && r.json.some(o => /Beta Tester/.test(o.customer_name || '')) || r.json.some(o => /Beta Tester/.test((o.user || {}).name || '')));
   const myOrder = [...(r.json || [])].find(o => o.order_no === orderNo);
-  check('admin sees my COD order', !!myOrder, `order ${orderNo} not found in search`);
+  check('admin sees my online order', !!myOrder, `order ${orderNo} not found in search`);
   check('admin sees customer note', myOrder && myOrder.note, myOrder?.note);
   r = await req(`/api/admin/orders/${orderId}/status`, { method: 'PATCH', token: adminTok, body: { status: 'ready' } });
   check('admin marks Ready for Dispatch', r.status === 200 && r.json?.order?.status === 'ready', `${r.status} ${JSON.stringify(r.json || {}).slice(0, 60)}`);
   r = await req(`/api/orders/track/${orderNo}`);
-  const labelsAfter = (r.json?.progress || []).map(p => p.label || p.status).join(' ');
-  check('user sees Ready for Dispatch', labelsAfter.toLowerCase().includes('ready for dispatch'));
-  check('track shows current = ready', r.json?.status === 'ready');
+  check('tracking endpoint stays disabled after status update', r.status === 404);
   r = await req('/api/admin/messages', { token: adminTok });
   const msgs = r.json || [];
   check('admin messages inbox', r.status === 200 && msgs.length >= 1, `got ${msgs.length}`);

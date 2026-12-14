@@ -40,25 +40,25 @@ const FALLBACK_SLIDES = [
     img: 'https://images.unsplash.com/photo-1444703686981-a3abbc4d4fe3?auto=format&fit=crop&w=1600&q=80',
     pos: 'center',
     eyebrow: 'Devotion, Made Modern',
-    title: 'Free delivery above ₹499 · COD & UPI',
-    sub: 'Track every order live from Packed → Shipped → Delivered. Puja essentials from ₹49, premium kits up to ₹2,999. Yes, we do COD.',
-    chips: ['Free ₹499+', 'COD available', 'Live tracking'],
+    title: 'Transparent delivery, secure UPI',
+    sub: 'Puja essentials for every ritual, shipped across India with a clear delivery fee and secure online UPI checkout.',
+    chips: ['Verified products', 'Secure UPI', 'Clear delivery fee'],
     cta1: { label: 'Start Shopping', to: '/shop' },
-    cta2: { label: 'Track My Order', to: '/track' },
+    cta2: { label: 'Shop Crystals', to: '/shop?category=healing-crystals' },
   },
 ];
 
 const ASSURANCE = [
   { icon: 'gem', title: 'Energised & sealed', text: 'Every kit is prepared, energised and sealed before it is dispatched to you.' },
-  { icon: 'truck', title: 'Free delivery ₹499+', text: 'Fast, insured shipping across India with order updates at every stage.' },
-  { icon: 'refresh', title: '7-day easy returns', text: 'Not the right fit? Send it back within 7 days for a hassle-free return.' },
-  { icon: 'shield', title: 'Secure UPI & COD', text: 'Pay by UPI, cards or cash on delivery — protected checkout, every time.' },
+{ icon: 'truck', title: 'Clear delivery fee', text: 'Delivery charges are shown before payment, with careful packing across India.' },
+  { icon: 'refresh', title: 'Returns as per policy', text: 'Eligible damage, wrong or missing items are handled as returns/refunds — no replacements.' },
+{ icon: 'shield', title: 'Secure online payments', text: 'Pay by UPI or card through our protected checkout - no cash on delivery.' },
 ];
 
 const TESTIMONIALS = [
   { name: 'Anjali Sharma', city: 'Pune', text: 'The Satyanarayan kit had every single item with the exact quantities. No last-minute running to the market.' },
   { name: 'Rajesh Iyer', city: 'Chennai', text: 'My 5-mukhi rudraksha arrived with an authenticity card and the beads genuinely feel real. Very happy.' },
-  { name: 'Priya Nair', city: 'Kochi', text: 'Loved the live tracking — I knew exactly which day my Navratri kit would reach me. Beautiful packaging too.' },
+  { name: 'Priya Nair', city: 'Kochi', text: 'Loved the careful packing — my Navratri kit arrived on time and every item was exactly as listed.' },
 ];
 
 function bannerSlides(banners) {
@@ -175,7 +175,7 @@ export default function Home() {
           description: 'Authentic puja kits, idols, rudraksha and healing crystals delivered across India.',
           telephone: '+91-90381-50556',
           areaServed: 'IN',
-          paymentAccepted: 'Cash on Delivery, UPI, Google Pay, PhonePe',
+          paymentAccepted: 'UPI, Google Pay, PhonePe',
           sameAs: [`https://wa.me/919038150556`],
         }}
       />
@@ -302,7 +302,7 @@ export default function Home() {
                     </button>
                     <Link className="btn ghost" to={`/product/${spotlight.id}`}>View details</Link>
                   </div>
-                  <span className="spot-note"><Icon name="shield" size={16} /> Authenticity card included · free delivery above ₹499</span>
+<span className="spot-note"><Icon name="shield" size={16} /> Authenticity card included — secure online checkout</span>
                 </div>
               </div>
             )}
@@ -331,9 +331,9 @@ export default function Home() {
               </div>
               <div className="value-grid stagger">
                 <div className="v reveal"><b>Nothing missing</b><span>Every kit follows a researched item checklist with right quantities + step-by-step instructions — not random samagri in a box.</span></div>
-                <div className="v reveal"><b>Trusted authenticity</b><span>Rudraksha, yantras &amp; crystals are verified and ship with authenticity cards. Can't verify? We replace it.</span></div>
+                <div className="v reveal"><b>Trusted authenticity</b><span>Rudraksha, yantras &amp; crystals are verified and ship with authenticity cards. Can't verify? We refund it.</span></div>
                 <div className="v reveal"><b>Honest pricing</b><span>From ₹49 samagri to ₹2,999 premium kits, with clear MRP vs price and a secure checkout.</span></div>
-                <div className="v reveal"><b>Live order tracking</b><span>Watch your order move — Packed, Shipped, On The Way, Delivered — on a live timeline.</span></div>
+<div className="v reveal"><b>Careful delivery</b><span>Every order is packed with respect and shipped with a clear, upfront delivery fee.</span></div>
               </div>
             </div>
 

@@ -72,7 +72,7 @@ export default function ChatBot() {
         </div>
       )}
       <form className="chat-input" onSubmit={(e) => { e.preventDefault(); send(); }}>
-        <input placeholder="Ask about kits, delivery, COD…" value={input} onChange={e => setInput(e.target.value)} />
+        <input placeholder="Ask about kits, delivery, payments…" value={input} onChange={e => setInput(e.target.value)} />
         <button type="submit" aria-label="Send"><Icon name="send" size={18} /></button>
       </form>
     </div>

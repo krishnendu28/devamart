@@ -64,8 +64,8 @@ export default function Shop() {
 
   const seoTitle = category ? `${activeCat?.name || 'Products'} — Buy Online` : q ? `Search: ${q}` : 'Shop All Puja Products';
   const seoDesc = category
-    ? `Shop authentic ${activeCat?.name || 'puja products'} at DevaMart. Verified quality, COD & UPI, free delivery above ₹499 across India.`
-    : 'Browse puja kits, idols, rudraksha malas, yantras and healing crystals. Authentic products, COD & UPI, live order tracking.';
+    ? `Shop authentic ${activeCat?.name || 'puja products'} at DevaMart. Verified quality, clear delivery fee and secure online UPI across India.`
+    : 'Browse puja kits, idols, rudraksha malas, yantras and healing crystals. Authentic products, clear delivery fee and secure online UPI.';
 
   return (
     <div className="page shop-page">

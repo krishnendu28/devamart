@@ -35,37 +35,37 @@ const KB = [
   {
     id: 'authenticity',
     keys: ['authentic', 'genuine', 'original', 'real', 'fake', 'verification', 'certified', 'certificate'],
-    answer: 'Trust matters to us. Rudraksha, yantras and crystals go through a verification/authenticity policy — each such product carries an authenticity card and lab-checked sourcing. If any authenticity-sensitive item fails verification, we replace or refund it fully.',
+    answer: 'Trust matters to us. Rudraksha, yantras and crystals go through a verification/authenticity policy — each such product carries an authenticity card and lab-checked sourcing. If any authenticity-sensitive item fails verification, we refund it fully; we do not offer replacements.',
   },
   {
     id: 'price',
     keys: ['price', 'cost', 'how much', 'rate', 'kitna', 'paisa', 'cheap', 'discount'],
-    answer: 'Prices range from ₹49 for samagri to ₹2,999 for premium puja kits. Every product page shows the price and MRP with the discount. Orders above ₹499 get FREE delivery; below that a flat ₹49 shipping applies.',
+    answer: 'Prices range from ₹49 for samagri to ₹2,999 for premium puja kits. Every product page shows the price and MRP with the discount. A transparent delivery fee is shown at checkout before payment.',
   },
   {
     id: 'shipping',
-    keys: ['shipping', 'delivery', 'deliver', 'courier', 'how long', 'kab', 'when will', 'free delivery'],
-    answer: 'We deliver across India. Orders above ₹499 ship FREE; otherwise it is ₹49. Typical dispatch is within 24–48 hours and delivery takes 3–6 working days depending on your pincode. You can track live status — Packed → Shipped → On The Way → Delivered.',
+    keys: ['shipping', 'delivery', 'deliver', 'courier', 'how long', 'kab', 'when will', 'delivery fee'],
+    answer: 'We deliver across India. A transparent delivery fee is shown at checkout before payment; there is no free-delivery threshold. Typical dispatch is within 24–48 hours and delivery takes 3–6 working days depending on your pincode.',
   },
   {
     id: 'track',
     keys: ['track', 'tracking', 'where is my order', 'order status', 'status of order', 'kaha'],
-    answer: 'To track your order go to “Track Order” in the menu and enter your order number (starts with DM). You will see a live timeline: Order Placed → Packed → Shipped → On The Way → Delivered. You can also see it under My Orders.',
+    answer: 'Detailed live tracking is currently unavailable. You can review your order status under My Orders; for delivery updates contact support with your DM order number.',
   },
   {
     id: 'payment',
     keys: ['payment', 'pay', 'cod', 'cash on delivery', 'upi', 'gpay', 'google pay', 'phonepe', 'paytm', 'online'],
-    answer: 'You can pay by Cash on Delivery (COD) or online. Online payments support Google Pay, PhonePe, Paytm and other UPI apps. Admin sees every order immediately — both prepaid and COD.',
+    answer: 'DevaMart accepts secure online prepaid payments only — UPI, cards and net banking through the payment gateway. Cash on Delivery is not available.',
   },
   {
     id: 'returns',
     keys: ['return', 'refund', 'replace', 'exchange', 'damaged', 'broken', 'wrong item'],
-    answer: 'If an item arrives damaged, broken or wrong, raise a request within 48 hours with an unboxing photo/video and we will replace or refund it. Perishable samagri and opened crystals cannot be returned for hygiene reasons. See Terms & Conditions for the full policy.',
+    answer: 'If an item arrives damaged, broken or wrong, raise a request within 48 hours with an unboxing photo/video and we will handle it as a return/refund. We do not offer product replacements. Perishable samagri and opened crystals cannot be returned for hygiene reasons. See Terms & Conditions for the full policy.',
   },
   {
     id: 'order_help',
     keys: ['order', 'buy', 'purchase', 'how to order', 'add to cart', 'checkout'],
-    answer: 'Ordering is simple: (1) Browse Shop or Explore, (2) tap Add to Cart, (3) open Cart, (4) Checkout with your full address, (5) choose COD or Online payment, (6) place the order. You will get an order number to track.',
+    answer: 'Ordering is simple: (1) Browse Shop or Explore, (2) tap Add to Cart, (3) open Cart, (4) Checkout with your full address, (5) choose an online UPI payment option, (6) place the order. You will get a DM order number and can review status under My Orders.',
   },
   {
     id: 'account',
@@ -94,7 +94,7 @@ const KB = [
   },
 ];
 
-const FALLBACK = 'I am not fully sure about that yet, but our team can help. You can ask me about puja kits, idols, rudraksha, healing crystals, prices, delivery, COD/online payment, order tracking or returns. Or reach us at support@devamart.in / WhatsApp +91 90381 50556.';
+const FALLBACK = 'I am not fully sure about that yet, but our team can help. You can ask me about puja kits, idols, rudraksha, healing crystals, prices, delivery, online payments or returns/refunds. Or reach us at support@devamart.in / WhatsApp +91 90381 50556.';
 
 function score(message, keys) {
   const text = message.toLowerCase();

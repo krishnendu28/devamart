@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { Routes, Route, useLocation } from 'react-router-dom';
+import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
 import ChatBot from './components/ChatBot';
@@ -24,6 +24,7 @@ import Privacy from './pages/Privacy';
 import About from './pages/About';
 import Contact from './pages/Contact';
 import NotFound from './pages/NotFound';
+import { flags } from './config';
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -53,10 +54,12 @@ export default function App() {
           <Route path="/checkout" element={<Protected><Checkout /></Protected>} />
           <Route path="/payment/:orderId" element={<Protected><Payment /></Protected>} />
           <Route path="/orders" element={<Protected><Orders /></Protected>} />
-          <Route path="/track" element={<TrackOrder />} />
+          {flags.orderTracking && <Route path="/track" element={<TrackOrder />} />}
           <Route path="/login" element={<Login />} />
           <Route path="/signup" element={<Signup />} />
           <Route path="/terms" element={<Terms />} />
+          <Route path="/terms-and-conditions" element={<Terms />} />
+          <Route path="/replacement" element={<Navigate to="/terms-and-conditions#returns" replace />} />
           <Route path="/privacy" element={<Privacy />} />
           <Route path="/about" element={<About />} />
           <Route path="/contact" element={<Contact />} />
